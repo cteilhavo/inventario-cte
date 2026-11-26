@@ -52,7 +52,7 @@ var API_URL = String(window.API_URL || '').trim();
 var API_TIMEOUT_MS = 30000;
 // Tem de coincidir com CODE_REV no Code.gs. Serve só de diagnóstico: se o servidor
 // publicado (ou a página em cache) estiver noutra versão, a pré-visualização avisa.
-var CODE_REV_ESPERADA = '2026-11-15-a';
+var CODE_REV_ESPERADA = '2026-11-25-a';
 (function verificarConfiguracao(){
   if (/^https:\/\/.+/.test(API_URL)) return;
   window.addEventListener('load', function(){
@@ -151,6 +151,13 @@ function fmtEspera_(seg){
 // Atraso global do servidor (sem bloqueio): avisa que a espera é normal.
 function avisoAtraso_(res){ if (res && !res.ok && res.atrasoGlobal) toast(MSG_ATRASO_GLOBAL); }
 
+// Pesquisas e filtros: o texto escrito espera 200 ms antes de refazer a tabela; selecionar numa lista é imediato.
+function ligarFiltro_(el, fn, ms){
+  if (!el) return;
+  var t = null;
+  el.addEventListener('input', function(){ clearTimeout(t); t = setTimeout(fn, ms || 200); });
+  el.addEventListener('change', function(){ clearTimeout(t); fn(); });
+}
 function toast(msg){
   var t = document.getElementById('toast');
   t.textContent = msg;
@@ -794,7 +801,7 @@ function applyKioskSearch_(){
   var hasCards = document.querySelectorAll('#kiosk-request-items .item-card').length > 0;
   note.classList.toggle('hidden', any || !hasCards);
 }
-document.getElementById('kiosk-search').addEventListener('input', applyKioskSearch_);
+ligarFiltro_(document.getElementById('kiosk-search'), applyKioskSearch_, 120);
 
 function renderReturnItems(){
   var wrap = document.getElementById('kiosk-return-items');
@@ -1116,8 +1123,6 @@ function enterDashboard(){
   initNav_();
   loadAutomation_();
   refreshDashboard();
-  loadNotifySettings_();
-  renderNotifyLog_();
 }
 
 /* ==================== MODELOS DE EMAIL DO PIN (admin) ==================== */
@@ -1774,7 +1779,7 @@ var TAB_RENDER = {
   mob: function(){ renderMobTab_(); },
   pcs: function(){ renderPcsTab(dashCache); },
   charts: function(){ renderChartsTab(); },
-  settings: function(){ initEmailModelos_(); },
+  settings: function(){ initEmailModelos_(); loadNotifySettings_(); renderNotifyLog_(); loadResumos_(); loadArquivo_(); loadHorarios_(); loadCalendario_(); },
   comunicados: function(){ initComunicados_(); }
 };
 var _dirty = {};
@@ -2159,10 +2164,19 @@ document.getElementById('sal-create').addEventListener('click', function(){
 });
 document.getElementById('sal-name').addEventListener('keydown', function(e){ if (e.key === 'Enter') document.getElementById('sal-create').click(); });
 
+var usersState = { limite: 100 };
+function usersFiltrados_(data){
+  var q = fold((document.getElementById('users-search') || {}).value || '').trim();
+  if (!q) return data.users;
+  return data.users.filter(function(u){ return fold((u.nome || '') + ' ' + (u.email || '') + ' ' + roleLabel(u.role)).indexOf(q) !== -1; });
+}
 function renderUsersTab(data){
   var tbody = document.querySelector('#users-table tbody');
   tbody.innerHTML = '';
-  data.users.forEach(function(u){
+  var todos = usersFiltrados_(data);
+  var sumU = document.getElementById('users-summary');
+  if (sumU) sumU.textContent = todos.length + ' de ' + data.users.length + ' utilizador' + (data.users.length === 1 ? '' : 'es') + (todos.length > usersState.limite ? ' — a mostrar os primeiros ' + usersState.limite : '');
+  todos.slice(0, usersState.limite).forEach(function(u){
     var tr = document.createElement('tr');
     tr.innerHTML = '<td></td><td></td><td></td><td></td><td></td>';
     tr.children[0].textContent = u.nome;
@@ -2288,7 +2302,15 @@ function renderUsersTab(data){
     }));
     tbody.appendChild(tr);
   });
+  if (todos.length > usersState.limite){
+    var trm = document.createElement('tr'), tdm = document.createElement('td'); tdm.colSpan = 5; tdm.style.textAlign = 'center';
+    var bm = document.createElement('button'); bm.type = 'button'; bm.className = 'btn secondary';
+    bm.textContent = 'Mostrar mais (' + Math.min(100, todos.length - usersState.limite) + ' de ' + (todos.length - usersState.limite) + ' restantes)';
+    bm.addEventListener('click', function(){ usersState.limite += 100; renderUsersTab(data); });
+    tdm.appendChild(bm); trm.appendChild(tdm); tbody.appendChild(trm);
+  }
 }
+ligarFiltro_(document.getElementById('users-search'), function(){ usersState.limite = 100; if (dashCache) renderUsersTab(dashCache); });
 
 /* ---- Verificação de unicidade dos PINs ---- */
 var _pinAudit = null;
@@ -2513,8 +2535,7 @@ function renderStockTab(){
   });
 }
 ['stock-search','stock-filter-cat','stock-filter-low'].forEach(function(id){
-  document.getElementById(id).addEventListener('input', renderStockTab);
-  document.getElementById(id).addEventListener('change', renderStockTab);
+  ligarFiltro_(document.getElementById(id), renderStockTab);
 });
 
 function renderOutstandingTab(){
@@ -2589,30 +2610,68 @@ document.getElementById('outstanding-return-all').addEventListener('click', func
   doReturnOutstanding_(null, 'Confirmas que já verificaste FISICAMENTE que TODO o material por devolver (' + total + ' linha(s)) já está de volta? Esta ação não distingue linhas — marca tudo.');
 });
 
-function renderHistTab(){
-  if (!dashCache) return;
-  var tbody = document.querySelector('#hist-table tbody');
-  tbody.innerHTML = '';
-
-  var search = (document.getElementById('hist-search').value || '').toLowerCase().trim();
-  var from = document.getElementById('hist-filter-from').value;
-  var to = document.getElementById('hist-filter-to').value;
-  var cabFilter = document.getElementById('hist-filter-cabinet').value;
-  var tipoFilter = document.getElementById('hist-filter-tipo').value;
-  var onlyDamaged = document.getElementById('hist-filter-danificado').checked;
-
-  var rows = dashCache.movements.filter(function(m){
-    if (cabFilter && m.armarioId !== cabFilter) return false;
-    if (onlyDamaged && m.estado !== 'danificado') return false;
-    if (tipoFilter && m.tipo !== tipoFilter) return false;
-    if (from && (m.timestamp || '') < from) return false;
-    if (to && (m.timestamp || '') > (to + 'T23:59:59')) return false;
+var histState = { rows: [], cursor: null, seq: 0, local: false, aCarregar: false };
+function histFiltros_(){
+  return {
+    q: (document.getElementById('hist-search').value || '').trim(),
+    de: document.getElementById('hist-filter-from').value,
+    ate: document.getElementById('hist-filter-to').value,
+    armarioId: document.getElementById('hist-filter-cabinet').value,
+    tipo: document.getElementById('hist-filter-tipo').value,
+    soDanificados: document.getElementById('hist-filter-danificado').checked,
+    arquivo: !!(document.getElementById('hist-filter-arquivo') && document.getElementById('hist-filter-arquivo').checked)
+  };
+}
+// Versão antiga do servidor (sem api_adminMovimentos): filtra aqui o que veio no painel.
+function histFiltrarLocal_(){
+  var f = histFiltros_(), search = f.q.toLowerCase();
+  return dashCache.movements.filter(function(m){
+    if (f.armarioId && m.armarioId !== f.armarioId) return false;
+    if (f.soDanificados && m.estado !== 'danificado') return false;
+    if (f.tipo && m.tipo !== f.tipo) return false;
+    if (f.de && (m.timestamp || '') < f.de) return false;
+    if (f.ate && (m.timestamp || '') > (f.ate + 'T23:59:59')) return false;
     if (search){
       var hay = (m.itemNome + ' ' + m.armarioNome + ' ' + m.nomeUser + ' ' + (m.danoComo || '') + ' ' + (m.danoOcorrencia || '')).toLowerCase();
       if (hay.indexOf(search) === -1) return false;
     }
     return true;
   });
+}
+function renderHistTab(){
+  if (!dashCache) return;
+  histState.arq = histFiltros_().arquivo;
+  if (histState.local){ histState.rows = histFiltrarLocal_(); histState.cursor = null; histPintar_(); return; }
+  histCarregar_(false);
+}
+function histCarregar_(maisUm){
+  var seq = ++histState.seq;
+  var cursor = maisUm ? histState.cursor : null;
+  histState.aCarregar = true;
+  document.getElementById('hist-summary').textContent = 'A carregar…';
+  gsRunQ('api_adminMovimentos', adminState.token, histFiltros_(), cursor, 100).then(function(res){
+    if (seq !== histState.seq) return; // chegou uma resposta de uma pesquisa antiga
+    histState.aCarregar = false;
+    if (!res || !res.ok){
+      if (res && res.error === 'sessao_invalida') return;
+      toast('Não foi possível carregar o histórico.'); return;
+    }
+    histState.rows = maisUm ? histState.rows.concat(res.linhas) : res.linhas;
+    histState.cursor = res.proximo;
+    histPintar_();
+  }).catch(function(e){
+    if (seq !== histState.seq) return;
+    histState.aCarregar = false;
+    if (e && e.message === 'metodo_desconhecido'){ histState.local = true; renderHistTab(); return; }
+    document.getElementById('hist-summary').textContent = 'Erro de ligação.';
+  });
+}
+function histPintar_(){
+  var tbody = document.querySelector('#hist-table tbody');
+  tbody.innerHTML = '';
+  var rows = histState.rows;
+  var sum = document.getElementById('hist-summary');
+  sum.textContent = (histState.arq ? '📦 Arquivo (só consulta) · ' : '') + rows.length + ' registo' + (rows.length === 1 ? '' : 's') + (histState.cursor ? ' carregados (há mais antigos)' : '') + (histState.local ? ' — modo compatível (servidor antigo)' : '');
 
   if (!rows.length){
     var tr0 = document.createElement('tr');
@@ -2669,7 +2728,7 @@ function renderHistTab(){
         { label: 'Origem da devolução', value: m.devolucaoOrigem === 'admin' ? 'Feita pelo administrador' : (m.devolucaoOrigem ? 'Normal' : '') },
         { label: 'Categoria', value: m.categoria === 'consumivel' ? 'Consumível' : (m.categoria ? 'Equipamento' : '') }
       ],
-      fields: [
+      fields: histState.arq ? [] : [
         { key: 'quantidade', label: 'Corrigir quantidade (' + unitLabel(m.unidade) + ')', type: 'number', value: m.quantidade, min: 0, step: 'any' }
       ],
       saveLabel: 'Guardar correção',
@@ -2685,30 +2744,37 @@ function renderHistTab(){
         bgRun_('api_adminUpdateMovementQty', adminState.token, m.id, q);
       },
       actions: [
-        { label: '📄 PDF deste movimento', onClick: function(){ exportPdf_([m.id], 'movimento-cte', true); } }
+        { label: '📄 PDF deste movimento', onClick: function(){ exportPdf_([m], 'movimento-cte', true); } }
       ]
     }, true));
-    ac.appendChild(actBtn_('📄', 'Exportar só este movimento em PDF', '', function(){ exportPdf_([m.id], 'movimento-cte', true); }));
-    ac.appendChild(actBtn_('✕', 'Eliminar movimento', 'danger', function(){
+    ac.appendChild(actBtn_('📄', 'Exportar só este movimento em PDF', '', function(){ exportPdf_([m], 'movimento-cte', true); }));
+    var btnDel_ = actBtn_('✕', 'Eliminar movimento', 'danger', function(){
       if (!confirm('Eliminar este movimento? O saldo é recalculado automaticamente.')) return;
       adjustStockSaldo_(m.itemId, -movementSign_(m.tipo) * m.quantidade);
       dashCache.movements = dashCache.movements.filter(function(x){ return x.id !== m.id; });
       _lastHistRows = _lastHistRows.filter(function(id){ return id !== m.id; });
+      histState.rows = histState.rows.filter(function(x){ return x.id !== m.id; });
       if (tr.parentNode) tr.parentNode.removeChild(tr);
       renderAllAdminTabs(true);
       toast('Movimento eliminado.');
       bgRun_('api_adminDeleteMovement', adminState.token, m.id);
-    }));
+    });
+    if (!histState.arq) ac.appendChild(btnDel_);
     tbody.appendChild(tr);
   });
+  if (histState.cursor){
+    var trm = document.createElement('tr'), tdm = document.createElement('td'); tdm.colSpan = 9; tdm.style.textAlign = 'center';
+    var bm = document.createElement('button'); bm.type = 'button'; bm.className = 'btn secondary'; bm.textContent = 'Mostrar mais (movimentos mais antigos)';
+    bm.addEventListener('click', function(){ bm.disabled = true; histCarregar_(true); });
+    tdm.appendChild(bm); trm.appendChild(tdm); tbody.appendChild(trm);
+  }
 }
-['hist-search','hist-filter-from','hist-filter-to','hist-filter-cabinet','hist-filter-tipo','hist-filter-danificado'].forEach(function(id){
-  document.getElementById(id).addEventListener('input', renderHistTab);
-  document.getElementById(id).addEventListener('change', renderHistTab);
+['hist-search','hist-filter-from','hist-filter-to','hist-filter-cabinet','hist-filter-tipo','hist-filter-danificado','hist-filter-arquivo'].forEach(function(id){
+  ligarFiltro_(document.getElementById(id), renderHistTab);
 });
 
 document.getElementById('hist-export').addEventListener('click', function(){
-  gsRun('api_adminExportCsv', adminState.token).then(function(res){
+  gsRunLong_('api_adminExportCsv', adminState.token).then(function(res){
     if (!res.ok){ toast('Não foi possível exportar.'); return; }
     var blob = new Blob([res.csv], { type: 'text/csv;charset=utf-8' });
     var a = document.createElement('a');
@@ -2730,12 +2796,12 @@ function describeHistFilters_(){
   var q = document.getElementById('hist-search').value.trim();
   if (q) f.push('Pesquisa: "' + q + '"');
   if (document.getElementById('hist-filter-danificado').checked) f.push('Só danificados');
+  if (document.getElementById('hist-filter-arquivo') && document.getElementById('hist-filter-arquivo').checked) f.push('Arquivo (movimentos antigos)');
   return f;
 }
 function exportPdf_(movementIds, filename, ficha){
-  var set = {};
-  (movementIds || []).forEach(function(id){ set[id] = true; });
-  var recs = dashCache.movements.filter(function(m){ return set[m.id]; })
+  // movementIds: lista de registos (objetos de movimento), já carregados do servidor
+  var recs = (movementIds || []).filter(function(m){ return m && typeof m === 'object'; })
     .sort(function(x, y){ return String(x.timestamp).localeCompare(String(y.timestamp)); });
   var bytes;
   try{ bytes = pdfBytes_(buildHistoryPdf_(recs, { filters: ficha ? [] : describeHistFilters_(), ficha: !!ficha })); }
@@ -2760,9 +2826,26 @@ function downloadBase64Pdf_(base64, filename){
   document.body.appendChild(a); a.click(); document.body.removeChild(a);
 }
 
+// Traz do servidor TODOS os registos que cumprem os filtros (2000 de cada vez) e gera o PDF aqui.
 document.getElementById('hist-export-pdf').addEventListener('click', function(){
-  if (!_lastHistRows.length){ toast('Não há registos para exportar com estes filtros.'); return; }
-  exportPdf_(_lastHistRows, 'movimentos-cte');
+  var btn = this, f = histFiltros_(), todos = [], n = 0;
+  if (histState.local){
+    if (!histState.rows.length){ toast('Não há registos para exportar com estes filtros.'); return; }
+    exportPdf_(histState.rows, 'movimentos-cte'); return;
+  }
+  btn.disabled = true; toast('A reunir os registos…');
+  function passo(cursor){
+    return gsRunLong_('api_adminMovimentos', adminState.token, f, cursor, 2000).then(function(res){
+      if (!res || !res.ok) throw new Error('falha');
+      todos = todos.concat(res.linhas); n++;
+      if (res.proximo && n < 100 && todos.length < 100000) return passo(res.proximo);
+    });
+  }
+  passo(null).then(function(){
+    btn.disabled = false;
+    if (!todos.length){ toast('Não há registos para exportar com estes filtros.'); return; }
+    exportPdf_(todos, 'movimentos-cte');
+  }).catch(function(){ btn.disabled = false; toast('Não foi possível reunir os registos para o PDF.'); });
 });
 
 document.getElementById('settings-notify-submit').addEventListener('click', function(){
@@ -2788,7 +2871,7 @@ function renderNotifyLog_(){
       td0.colSpan = 6; td0.className = 'muted'; td0.textContent = 'Ainda não houve nenhuma tentativa de envio.';
       tr0.appendChild(td0); tbody.appendChild(tr0); return;
     }
-    var tipos = { danificado: 'danificado', stock_baixo: 'stock baixo', teste: 'teste', pin: 'PIN', resumo: 'resumo semanal', backup: 'cópia de segurança', pedido: 'pedido de requisição', atraso: 'lembrete de atraso', feedback: 'feedback de professor', bug: 'bug do sistema', seguranca: 'segurança', sistema: 'sistema (reserva duradoura)' };
+    var tipos = { danificado: 'danificado', stock_baixo: 'stock baixo', teste: 'teste', pin: 'PIN', resumo: 'resumo semanal', backup: 'cópia de segurança', pedido: 'pedido de requisição', atraso: 'lembrete de atraso', feedback: 'feedback de professor', bug: 'bug do sistema', seguranca: 'segurança', horario: 'alteração de horário', sistema: 'sistema (reserva duradoura)' };
     var resultados = { enviado: '✅ enviado', erro: '❌ erro', ignorado: '⚠️ ignorado' };
     res.log.forEach(function(l){
       var tr = document.createElement('tr');
@@ -3084,8 +3167,7 @@ function setDamageStatus_(d, estado, nota){
   });
 }
 ['dmg-filter-estado', 'dmg-search'].forEach(function(id){
-  document.getElementById(id).addEventListener('input', renderDamagedTab);
-  document.getElementById(id).addEventListener('change', renderDamagedTab);
+  ligarFiltro_(document.getElementById(id), renderDamagedTab);
 });
 
 /* ============================================================
@@ -3138,7 +3220,7 @@ function groupSum_(movs, keyFn, valFn){
   movs.forEach(function(m){ var k = keyFn(m); map[k] = (map[k] || 0) + valFn(m); });
   return Object.keys(map).map(function(k){ return { label: k, value: map[k] }; }).sort(function(a, b){ return b.value - a.value; });
 }
-function renderChartsTab(){
+function renderChartsLocal_(){
   if (!dashCache) return;
   var selCab = document.getElementById('chart-cabinet');
   var prev = selCab.value;
@@ -3177,6 +3259,39 @@ function renderChartsTab(){
     hbarsInto_(body, rows, 8);
   });
 }
+var _chartSeq = 0;
+function renderChartsTab(){
+  if (!dashCache) return;
+  var selCab = document.getElementById('chart-cabinet'), prev = selCab.value;
+  selCab.innerHTML = '<option value="">Todas</option>';
+  dashCache.cabinets.forEach(function(c){ var o = document.createElement('option'); o.value = c.id; o.textContent = c.nome; selCab.appendChild(o); });
+  if (prev && dashCache.cabinets.some(function(c){ return c.id === prev; })) selCab.value = prev;
+  var n = Number(document.getElementById('chart-period').value) || 6;
+  var months = lastMonths_(n), seq = ++_chartSeq;
+  gsRunQ('api_adminGraficos', adminState.token, months, selCab.value).then(function(res){
+    if (seq !== _chartSeq) return;
+    if (!res || !res.ok){ renderChartsLocal_(); return; }
+    var labels = months.map(monthLabel_);
+    vbarsInto_(document.getElementById('chart-month'), labels, res.uso);
+    vbarsInto_(document.getElementById('chart-damage'), labels, res.dano);
+    hbarsInto_(document.getElementById('chart-cab'), res.porValencia, 8);
+    hbarsInto_(document.getElementById('chart-equip'), res.equipamento, 8);
+    var consWrap = document.getElementById('chart-cons'); consWrap.innerHTML = '';
+    if (!res.consumos.length){ var e = document.createElement('div'); e.className = 'chart-empty'; e.textContent = 'Sem consumos neste período.'; consWrap.appendChild(e); }
+    res.consumos.forEach(function(g){
+      var box = document.createElement('div');
+      var t = document.createElement('div'); t.className = 'muted'; t.style.fontWeight = '600';
+      t.textContent = g.unidade === 'g' ? 'Em gramas (g)' : g.unidade === 'ml' ? 'Em mililitros (ml)' : 'Em unidades (un)';
+      box.appendChild(t);
+      var body = document.createElement('div'); box.appendChild(body); consWrap.appendChild(box);
+      g.linhas.forEach(function(r){ r.suffix = g.unidade; });
+      hbarsInto_(body, g.linhas, 8);
+    });
+  }).catch(function(e){
+    if (seq !== _chartSeq) return;
+    if (e && e.message === 'metodo_desconhecido') renderChartsLocal_(); else toast('Erro de ligação.');
+  });
+}
 ['chart-period', 'chart-cabinet'].forEach(function(id){ document.getElementById(id).addEventListener('change', renderChartsTab); });
 
 /* ============================================================
@@ -3198,7 +3313,7 @@ function applyCabsSearch_(){
     sec.style.display = (!q || (sec.dataset.sala || '').indexOf(q) !== -1 || vis) ? '' : 'none';
   });
 }
-document.getElementById('cabs-search').addEventListener('input', applyCabsSearch_);
+ligarFiltro_(document.getElementById('cabs-search'), applyCabsSearch_);
 
 /* ============================================================
    AUTOMAÇÕES: RESUMO SEMANAL E CÓPIAS DE SEGURANÇA
@@ -3581,8 +3696,11 @@ var GOTO_PAGES = [
   ['settings', 'Definições'],
   ['settings', 'Definições · Avisos por email', 'avisos'],
   ['settings', 'Definições · Modelos do PIN', 'modelos'],
+  ['settings', 'Definições · Horários das salas', 'horarios'],
+  ['settings', 'Definições · Dias sem aulas', 'semaulas'],
   ['settings', 'Definições · Resumo semanal', 'resumo'],
-  ['settings', 'Definições · Cópias de segurança', 'copias']
+  ['settings', 'Definições · Cópias de segurança', 'copias'],
+  ['settings', 'Definições · Arquivo de movimentos', 'arquivo']
 ];
 function gotoCandidates_(q){
   var f = fold(q).trim(), out = [];
@@ -3776,8 +3894,7 @@ function decideRequest_(r, aceitar, nota){
   }).catch(function(){ toast('Sem ligação — a repor o estado real.'); syncDashboard_(); });
 }
 ['req-filter-estado', 'req-search'].forEach(function(id){
-  document.getElementById(id).addEventListener('input', renderRequestsTab);
-  document.getElementById(id).addEventListener('change', renderRequestsTab);
+  ligarFiltro_(document.getElementById(id), renderRequestsTab);
 });
 
 
@@ -4100,9 +4217,91 @@ function renderFbTab_(){
   });
 }
 ['fb-filter-tipo', 'fb-filter-estado', 'fb-search'].forEach(function(id){
-  document.getElementById(id).addEventListener('input', renderFbTab_);
-  document.getElementById(id).addEventListener('change', renderFbTab_);
+  ligarFiltro_(document.getElementById(id), renderFbTab_);
 });
+function fmtDia_(iso){ try{ return new Date(iso).toLocaleDateString('pt-PT'); }catch(e){ return String(iso || ''); } }
+function arqTextoSimulacao_(r){
+  var t = r.porTipo || {};
+  return 'Movimentos anteriores a ' + fmtDia_(r.corte) + ': serão arquivados ' + r.arquivar + ' de ' + r.movimentos + ' (' + (t.consumo || 0) + ' consumos, ' + (t.reposicao || 0) + ' reposições, ' + (t.levantamento || 0) + ' requisições e ' + (t.devolucao || 0) + ' devoluções). Ficam sempre em Movimentos os pares ainda em aberto ou com danificados (' + r.paresBloqueados + ').';
+}
+function loadArquivo_(){
+  var el = document.getElementById('arq-estado');
+  if (!el) return;
+  gsRunQ('api_adminArquivo', adminState.token, 'estado').then(function(r){
+    if (!r || !r.ok){ el.textContent = ''; return; }
+    var u = r.ultimo ? ' · último arquivo: ' + fmtDateTime(r.ultimo.quando) + ' (' + r.ultimo.arquivados + ' movimentos com mais de ' + r.ultimo.anos + ' anos)' : '';
+    el.textContent = 'Em Movimentos: ' + r.movimentos + ' · No arquivo: ' + r.arquivo + u;
+    document.getElementById('arq-concluir').classList.toggle('hidden', !r.emCurso);
+    if (r.emCurso) document.getElementById('arq-resultado').textContent = '⚠️ Há um arquivo interrompido a meio. Os saldos continuam certos; a aplicação recupera-o sozinha ao fim de ~20 minutos, ou clica em «Concluir arquivo interrompido».';
+  }).catch(function(){ el.textContent = 'Esta versão do servidor ainda não tem arquivo (publica o Code.js novo).'; });
+}
+(function(){
+  var sim = document.getElementById('arq-simular'), exe = document.getElementById('arq-executar'), con = document.getElementById('arq-concluir');
+  if (!sim) return;
+  var anos = function(){ return Number(document.getElementById('arq-anos').value); };
+  var msg = function(t){ document.getElementById('arq-resultado').textContent = t; };
+  sim.addEventListener('click', function(){
+    sim.disabled = true;
+    gsRunLong_('api_adminArquivo', adminState.token, 'simular', anos()).then(function(r){
+      sim.disabled = false;
+      msg(r && r.ok ? arqTextoSimulacao_(r) : 'Não foi possível simular.');
+    }).catch(function(){ sim.disabled = false; msg('Erro de ligação.'); });
+  });
+  exe.addEventListener('click', function(){
+    var a = anos();
+    if (!confirm('Arquivar os movimentos com mais de ' + a + ' anos?\n\n1. É feita primeiro uma cópia de segurança completa. Se falhar, nada é alterado.\n2. Os movimentos passam para a folha MovimentosArquivo (continuam consultáveis no Histórico, em «Ver o arquivo»).\n3. Os saldos não mudam.\n\nDemora alguns minutos e, durante esse tempo, o quiosque pode pedir para tentar outra vez. Faz isto fora das horas de utilização.')) return;
+    if (!confirm('Confirmas mesmo? Esta ação só se desfaz restaurando a cópia de segurança.')) return;
+    exe.disabled = true; sim.disabled = true; exe.textContent = 'A arquivar… (não feches a página)';
+    msg('A fazer a cópia de segurança e a arquivar. Pode demorar alguns minutos…');
+    gsRunLong_('api_adminArquivo', adminState.token, 'executar', a, true).then(function(r){
+      exe.disabled = false; sim.disabled = false; exe.textContent = '📦 Arquivar agora';
+      if (r && r.ok){ msg('✅ Arquivados ' + r.arquivados + ' movimentos; ficam ' + r.restantes + ' em Movimentos.' + (r.copia ? ' Cópia de segurança: ' + r.copia + '.' : '')); toast('Arquivo concluído.'); refreshDashboard(true); }
+      else {
+        var m = { copia_falhou: 'A cópia de segurança falhou, por isso NADA foi alterado. Verifica as autorizações do Drive (ver «Cópias de segurança»).', arquivo_em_curso: 'Há um arquivo interrompido: clica em «Concluir arquivo interrompido».',
+                  interrompido: 'O arquivo foi interrompido a meio. Os saldos continuam certos e a aplicação recupera-o sozinha em ~20 minutos (ou clica em «Concluir arquivo interrompido»).', ocupado: 'O sistema está ocupado. Tenta outra vez dentro de instantes.', anos_invalidos: 'Escolhe entre 2 e 10 anos.' };
+        msg('⚠️ ' + (m[r && r.error] || 'Não foi possível arquivar.'));
+      }
+      loadArquivo_();
+    }).catch(function(){ exe.disabled = false; sim.disabled = false; exe.textContent = '📦 Arquivar agora'; msg('Sem resposta do servidor. NÃO repitas já: espera uns minutos e vê o estado acima (o arquivo, se interrompido, recupera-se sozinho).'); loadArquivo_(); });
+  });
+  con.addEventListener('click', function(){
+    con.disabled = true;
+    gsRunLong_('api_adminArquivo', adminState.token, 'concluir').then(function(r){
+      con.disabled = false; msg(r && r.ok ? '✅ Arquivo concluído (' + r.removidos + ' linha(s) retirada(s) de Movimentos).' : 'Sistema ocupado. Tenta outra vez.');
+      loadArquivo_(); refreshDashboard(true);
+    }).catch(function(){ con.disabled = false; msg('Erro de ligação.'); });
+  });
+})();
+function loadResumos_(){
+  var el = document.getElementById('res-estado');
+  if (!el) return;
+  gsRunQ('api_adminResumos', adminState.token).then(function(r){
+    if (!r || !r.ok){ el.textContent = ''; return; }
+    el.textContent = r.estado === 'ativo'
+      ? '✅ Ativos. Construídos em ' + fmtDateTime(r.construidoEm) + (r.ultimaVerificacao ? ' · última verificação automática: ' + String(r.ultimaVerificacao).replace('dia ', '') : '') + '.'
+      : '⚠️ Ainda não estão ativos: a app usa o cálculo completo (mais lento). São construídos automaticamente em ≤10 min, ou clica em «Reconstruir».';
+  }).catch(function(){ el.textContent = 'Esta versão do servidor ainda não tem resumos (publica o Code.js novo).'; });
+}
+(function(){
+  var rb = document.getElementById('res-rebuild'), vb = document.getElementById('res-verify');
+  if (rb) rb.addEventListener('click', function(){
+    rb.disabled = true; rb.textContent = 'A reconstruir…';
+    gsRunLong_('api_adminResumos', adminState.token, 'reconstruir').then(function(r){
+      rb.disabled = false; rb.textContent = '🔄 Reconstruir resumos';
+      toast(r && r.ok ? 'Resumos reconstruídos (' + r.itens + ' itens, ' + r.movimentos + ' movimentos).' : 'Sistema ocupado. Tenta outra vez.');
+      loadResumos_(); refreshDashboard(true);
+    }).catch(function(){ rb.disabled = false; rb.textContent = '🔄 Reconstruir resumos'; toast('Erro de ligação.'); });
+  });
+  if (vb) vb.addEventListener('click', function(){
+    vb.disabled = true; vb.textContent = 'A verificar…';
+    gsRunLong_('api_adminResumos', adminState.token, 'verificar').then(function(r){
+      vb.disabled = false; vb.textContent = '🔎 Verificar agora';
+      var out = document.getElementById('res-resultado');
+      if (!r || !r.ok){ out.textContent = 'Sistema ocupado. Tenta outra vez.'; return; }
+      out.textContent = r.coincide ? '✅ Os resumos coincidem com o cálculo completo.' : '⚠️ Diferenças: ' + r.diferencas.slice(0, 5).join(' | ') + ' — clica em «Reconstruir resumos».';
+    }).catch(function(){ vb.disabled = false; vb.textContent = '🔎 Verificar agora'; toast('Erro de ligação.'); });
+  });
+})();
 document.getElementById('prof-link-copy').addEventListener('click', function(){
   var t = document.getElementById('prof-link').textContent;
   try{ navigator.clipboard.writeText(t).then(function(){ toast('Link copiado.'); }, function(){ toast('Seleciona e copia o link manualmente.'); }); }
@@ -4347,8 +4546,7 @@ function buildProfCard_(it, d, defQty){
   return card;
 }
 ['prof-search', 'prof-cab', 'prof-cat', 'prof-avail'].forEach(function(id){
-  document.getElementById(id).addEventListener('input', renderProfInv_);
-  document.getElementById(id).addEventListener('change', renderProfInv_);
+  ligarFiltro_(document.getElementById(id), renderProfInv_);
 });
 
 function renderProfMine_(){
@@ -4772,8 +4970,7 @@ document.querySelectorAll('#ptab-hist [data-hist]').forEach(function(b){
   });
 });
 ['phist-search', 'phist-from', 'phist-to', 'phist-tipo'].forEach(function(id){
-  document.getElementById(id).addEventListener('input', renderProfHist_);
-  document.getElementById(id).addEventListener('change', renderProfHist_);
+  ligarFiltro_(document.getElementById(id), renderProfHist_);
 });
 document.getElementById('phist-csv').addEventListener('click', function(){
   if (profHistView === 'aberturas'){ profAberturasCsv_(); return; }
@@ -4863,8 +5060,7 @@ function renderRsvTab_(){
   });
 }
 ['rsv-filter-estado', 'rsv-search'].forEach(function(id){
-  document.getElementById(id).addEventListener('input', renderRsvTab_);
-  document.getElementById(id).addEventListener('change', renderRsvTab_);
+  ligarFiltro_(document.getElementById(id), renderRsvTab_);
 });
 
 function renderProfFb_(){
@@ -5047,8 +5243,7 @@ document.getElementById('mob-add').addEventListener('click', function(){
   bgRun_('api_adminMobCreate', adminState.token, sala.id, nome, qty, est, notas, id);
 });
 ['mob-search', 'mob-filter-sala', 'mob-filter-estado'].forEach(function(id){
-  document.getElementById(id).addEventListener('input', renderMobTab_);
-  document.getElementById(id).addEventListener('change', renderMobTab_);
+  ligarFiltro_(document.getElementById(id), renderMobTab_);
 });
 document.getElementById('mob-csv').addEventListener('click', function(){
   var list = (dashCache && dashCache.mobiliario) || [];
@@ -5400,8 +5595,7 @@ function pcHistCsv_(){
   document.getElementById(id).addEventListener('change', function(){ pcHist.carregado = false; pcHistCarregar_(); });
 });
 ['pch-q', 'pch-sala', 'pch-pc', 'pch-estado'].forEach(function(id){
-  document.getElementById(id).addEventListener('input', function(){ if (pcHist.carregado) pcHistRender_(); });
-  document.getElementById(id).addEventListener('change', function(){ if (pcHist.carregado) pcHistRender_(); });
+  ligarFiltro_(document.getElementById(id), function(){ if (pcHist.carregado) pcHistRender_(); });
 });
 document.getElementById('pch-csv').addEventListener('click', pcHistCsv_);
 
@@ -5432,8 +5626,7 @@ document.getElementById('pc-criar').addEventListener('click', function(){
 });
 
 ['pc-search', 'pc-filter-sala', 'pc-filter-estado'].forEach(function(id){
-  document.getElementById(id).addEventListener('input', function(){ renderPcsTab(dashCache); });
-  document.getElementById(id).addEventListener('change', function(){ renderPcsTab(dashCache); });
+  ligarFiltro_(document.getElementById(id), function(){ renderPcsTab(dashCache); });
 });
 
 document.getElementById('pc-imprimir-lista').addEventListener('click', function(){
@@ -5504,9 +5697,10 @@ function pcBuildTeclado_(){
 
 function pcEstadoTexto_(info){
   var partes = [];
+  if (info.semAulas) partes.push('Hoje não há aulas' + (info.semAulas.motivo ? ' (' + info.semAulas.motivo + ')' : '') + '.');
   if (info.periodo){
     var et = (info.periodo.etiquetas || []).join(' · ');
-    partes.push('Aula em curso até ' + info.periodo.fim + (et ? ' (' + et + ')' : ''));
+    partes.push((info.periodo.origem === 'clube' ? 'Clube em curso' : 'Aula em curso') + ' até ' + info.periodo.fim + (et ? ' (' + et + ')' : ''));
   } else if (info.aberta){
     partes.push('Sala aberta até ' + pcHora_(info.fimPrevisto));
   } else {
@@ -5823,12 +6017,13 @@ var SALA_MOTIVOS_TXT = {
 
 function salaEstadoTexto_(info){
   var p = [];
+  if (info.semAulas) p.push('Hoje não há aulas' + (info.semAulas.motivo ? ' (' + info.semAulas.motivo + ')' : '') + '.');
   if (info.aberta){
     p.push('Aberta por ' + (info.abertura.por || '—') + (info.abertura.motivo ? ' (' + info.abertura.motivo + ')' : '') +
       ' até ' + pcHora_(info.abertura.fimPrevisto) + '.');
   } else if (info.periodo){
     var et = (info.periodo.etiquetas || []).join(' · ');
-    p.push('Aula em curso até ' + info.periodo.fim + (et ? ' (' + et + ')' : '') + '.');
+    p.push((info.periodo.origem === 'clube' ? 'Clube em curso' : 'Aula em curso') + ' até ' + info.periodo.fim + (et ? ' (' + et + ')' : '') + '.');
   } else {
     p.push('Sala fechada.');
   }
@@ -6203,6 +6398,410 @@ document.getElementById('bug-modal').addEventListener('click', function(e){ if (
 document.addEventListener('keydown', function(e){
   if (e.key !== 'Escape') return;
   if (bugVisivel_('bug-modal')){ bugFechar_(); }
+});
+
+/* ============================================================
+   HORÁRIOS DAS SALAS E DIAS SEM AULAS (Definições)
+   Fonte única: folha HorarioSalas. Cada alteração aparece logo no ecrã
+   (atualização otimista) e é enviada ao servidor em segundo plano.
+   ============================================================ */
+var HZ = { salas: [], blocos: [], escola: null, origem: [], sala: '', renderizado: false, previa: [] };
+var HZ_DIAS = ['Segunda-feira', 'Terça-feira', 'Quarta-feira', 'Quinta-feira', 'Sexta-feira'];
+var HZ_DIAS_CURTO = ['Seg', 'Ter', 'Qua', 'Qui', 'Sex'];
+var HZ_ERROS = {
+  sala_invalida: 'Escolhe a sala.', dia_invalido: 'O dia tem de ser de segunda a sexta.',
+  hora_invalida: 'Hora inválida (usa HH:MM).', fim_antes_inicio: 'O fim tem de ser depois do início.',
+  tipo_invalido: 'O tipo tem de ser aula ou clube.', etiqueta_longa: 'A etiqueta não pode ter mais de 60 carateres.',
+  duplicado: 'Já existe um bloco igual (mesma sala, dia, horas e tipo).', nao_encontrado: 'O bloco já não existe. A atualizar…',
+  ocupado: 'O sistema está ocupado. Tenta outra vez dentro de instantes.', sem_origem: 'Esta sala não tem horário de origem.',
+  sem_confirmacao: 'Falta a confirmação.', mesma_sala: 'Escolhe duas salas diferentes.', sem_destino: 'Escolhe pelo menos um dia de destino.',
+  nada_a_importar: 'Nenhuma linha válida para importar.', nada_a_copiar: 'A origem não tem blocos válidos para copiar.',
+  lista_vazia: 'Não há nada para processar.', lista_grande: 'No máximo 300 linhas de cada vez.',
+  datas_invalidas: 'Datas inválidas (a data final não pode ser anterior à inicial).', intervalo_grande: 'O intervalo não pode passar de 366 dias.',
+  motivo_em_falta: 'Escreve o motivo.', tipo_nao_suportado: 'Tipo de dia não suportado.', sessao_invalida: 'Sessão expirada. Inicia sessão outra vez.'
+};
+function hzErro_(c){ return HZ_ERROS[c] || 'Não foi possível concluir a operação.'; }
+function hzMin_(t){
+  var m = /^(\d{1,2})[:h](\d{2})(?::\d{2})?$/.exec(String(t == null ? '' : t).trim());
+  if (!m) return null;
+  var h = Number(m[1]), mi = Number(m[2]);
+  return (h > 23 || mi > 59) ? null : h * 60 + mi;
+}
+function hzHHMM_(min){ return ('0' + Math.floor(min / 60)).slice(-2) + ':' + ('0' + (min % 60)).slice(-2); }
+function hzSalaNome_(id){
+  for (var i = 0; i < HZ.salas.length; i++) if (HZ.salas[i].id === id) return HZ.salas[i].nome;
+  return '—';
+}
+function hzEl_(id){ return document.getElementById(id); }
+
+// Mesmas regras do servidor (que volta a validar tudo). lista = blocos existentes a comparar (por omissão, os do ecrã).
+function hzValidar_(b, ignoreId, lista){
+  if (!b.salaId || !HZ.salas.some(function(s){ return s.id === b.salaId; })) return { error: 'sala_invalida' };
+  var dia = Number(b.dia);
+  if (!(dia >= 1 && dia <= 5 && Math.floor(dia) === dia)) return { error: 'dia_invalido' };
+  var ini = hzMin_(b.inicio), fim = hzMin_(b.fim);
+  if (ini === null || fim === null) return { error: 'hora_invalida' };
+  if (fim <= ini) return { error: 'fim_antes_inicio' };
+  var tipo = String(b.tipo || '');
+  if (tipo !== 'aula' && tipo !== 'clube') return { error: 'tipo_invalido' };
+  var et = String(b.etiqueta == null ? '' : b.etiqueta).replace(/[\r\n]+/g, ' ').trim();
+  if (et.length > 60) return { error: 'etiqueta_longa' };
+  var bloco = { id: b.id || '', salaId: String(b.salaId), dia: dia, inicio: hzHHMM_(ini), fim: hzHHMM_(fim), tipo: tipo, etiqueta: et };
+  var avisos = [], dup = false;
+  (lista || HZ.blocos).forEach(function(r){
+    if (r.invalido || (ignoreId && r.id === ignoreId) || r.salaId !== bloco.salaId || r.dia !== dia) return;
+    var ri = hzMin_(r.inicio), rf = hzMin_(r.fim);
+    if (r.tipo === tipo && ri === ini && rf === fim){ dup = true; return; }
+    if (r.tipo === tipo && ini < rf && ri < fim) avisos.push('Sobrepõe-se a ' + (r.etiqueta ? '«' + r.etiqueta + '» ' : '') + '(' + r.inicio + '–' + r.fim + '), do mesmo tipo.');
+  });
+  if (dup) return { error: 'duplicado' };
+  return { bloco: bloco, avisos: avisos };
+}
+function hzAvisos_(lista){
+  var el = hzEl_('hz-aviso');
+  if (!el) return;
+  el.textContent = lista && lista.length ? '⚠️ ' + lista.join(' ') + ' (o bloco foi guardado na mesma.)' : '';
+  el.classList.toggle('hidden', !(lista && lista.length));
+}
+// Envia em segundo plano; se o servidor recusar ou falhar, repõe o estado real.
+function hzSend_(nome, payload){
+  gsRunQ(nome, adminState.token, payload).then(function(res){
+    if (!res || !res.ok){ toast(hzErro_(res && res.error)); loadHorarios_(); return; }
+    if (res.avisos && res.avisos.length) hzAvisos_(res.avisos);
+  }).catch(function(){ toast('Sem ligação — a repor o estado real.'); loadHorarios_(); });
+}
+
+function loadHorarios_(){
+  gsRunQ('api_adminHorariosLer', adminState.token).then(function(res){
+    if (!res || !res.ok) return;
+    HZ.salas = res.salas || []; HZ.blocos = res.blocos || []; HZ.escola = res.escola || null; HZ.origem = res.origem || [];
+    hzRender_();
+  }).catch(function(){
+    var el = hzEl_('hz-resumo');
+    if (el) el.textContent = 'Esta versão do servidor ainda não tem horários editáveis (publica o Code.js novo).';
+  });
+}
+function hzRender_(){
+  var salas = HZ.salas;
+  if (!HZ.sala || !salas.some(function(s){ return s.id === HZ.sala; })) HZ.sala = salas.length ? salas[0].id : '';
+  ['hz-sala', 'hz-n-sala', 'hz-c-orig', 'hz-c-dest', 'hz-i-sala'].forEach(function(id){
+    var el = hzEl_(id); if (!el) return;
+    fillSalaSelect_(el, salas, '');
+    if (id === 'hz-sala' || (id !== 'hz-c-dest' && !HZ.renderizado)) el.value = HZ.sala;
+    else if (id === 'hz-c-dest' && !HZ.renderizado && salas.length > 1) el.value = salas[1].id;
+  });
+  HZ.renderizado = true;
+  var e = HZ.escola;
+  hzEl_('hz-escola').textContent = e
+    ? 'Dia escolar: ' + e.inicio + ' às ' + e.fim + ' · aulas de ' + e.aula + ' min (2 × ' + e.meia + ') · intervalos de ' + e.intervalo + ' min'
+    : '—';
+  var meus = HZ.blocos.filter(function(b){ return b.salaId === HZ.sala; });
+  var na = meus.filter(function(b){ return b.tipo === 'aula'; }).length, nc = meus.filter(function(b){ return b.tipo === 'clube'; }).length;
+  hzEl_('hz-resumo').textContent = meus.length + ' bloco' + (meus.length === 1 ? '' : 's') + ' nesta sala (' + na + ' aula' + (na === 1 ? '' : 's') + ' · ' + nc + ' clube' + (nc === 1 ? '' : 's') + ').';
+  hzEl_('hz-repor').disabled = HZ.origem.indexOf(HZ.sala) === -1;
+  hzRenderGrelha_(meus); hzRenderTabela_(meus);
+}
+function hzRenderGrelha_(meus){
+  var box = hzEl_('hz-grid'); box.innerHTML = '';
+  for (var d = 1; d <= 5; d++){
+    var col = document.createElement('div'); col.className = 'hz-col';
+    var h = document.createElement('div'); h.className = 'hz-col-h'; h.textContent = HZ_DIAS[d - 1]; col.appendChild(h);
+    var doDia = meus.filter(function(b){ return b.dia === d && !b.invalido; }).sort(function(x, y){ return hzMin_(x.inicio) - hzMin_(y.inicio); });
+    if (!doDia.length){ var v = document.createElement('div'); v.className = 'hz-vazio'; v.textContent = '—'; col.appendChild(v); }
+    doDia.forEach(function(b){
+      var btn = document.createElement('button'); btn.type = 'button'; btn.className = 'hz-bloco ' + b.tipo;
+      btn.title = 'Ver, editar ou apagar este bloco';
+      var t = document.createElement('b'); t.textContent = b.inicio + '–' + b.fim;
+      var s = document.createElement('span'); s.textContent = b.etiqueta || (b.tipo === 'clube' ? 'Clube / oficina' : 'Aula');
+      btn.appendChild(t); btn.appendChild(s);
+      btn.addEventListener('click', function(){ openRowModal_(hzModalCfg_(b)); });
+      col.appendChild(btn);
+    });
+    box.appendChild(col);
+  }
+}
+function hzRenderTabela_(meus){
+  var tbody = document.querySelector('#hz-table tbody'); tbody.innerHTML = '';
+  if (!meus.length){
+    var tr0 = document.createElement('tr'), td0 = document.createElement('td'); td0.colSpan = 6; td0.className = 'muted'; td0.textContent = 'Esta sala não tem blocos de horário.';
+    tr0.appendChild(td0); tbody.appendChild(tr0); return;
+  }
+  meus.slice().sort(function(x, y){ return (x.dia - y.dia) || (hzMin_(x.inicio) - hzMin_(y.inicio)); }).forEach(function(b){
+    var tr = document.createElement('tr'); tr.innerHTML = '<td></td><td></td><td></td><td></td><td></td><td></td>';
+    if (b.invalido) tr.className = 'low';
+    tr.children[0].textContent = HZ_DIAS[b.dia - 1] || ('dia ' + b.dia);
+    tr.children[1].textContent = b.inicio; tr.children[2].textContent = b.fim;
+    tr.children[3].textContent = (b.tipo === 'clube' ? 'Clube / oficina' : b.tipo === 'aula' ? 'Aula' : b.tipo) + (b.invalido ? ' ⚠️ inválido (ignorado)' : '');
+    tr.children[4].textContent = b.etiqueta || '—';
+    var ac = tableActionsCell_(tr, 5);
+    ac.appendChild(rowModalBtn_(hzModalCfg_(b), true));
+    ac.appendChild(actBtn_('✕', 'Apagar bloco', 'danger', function(){ hzApagar_(b); }));
+    tbody.appendChild(tr);
+  });
+}
+function hzModalCfg_(b){
+  var diaOpts = HZ_DIAS.map(function(n, i){ return { value: i + 1, label: n }; });
+  var salaOpts = HZ.salas.map(function(s){ return { value: s.id, label: s.nome }; });
+  return {
+    kicker: 'Horários',
+    title: hzSalaNome_(b.salaId) + ' · ' + (HZ_DIAS[b.dia - 1] || 'dia ' + b.dia),
+    subtitle: b.inicio + '–' + b.fim + ' · ' + (b.tipo === 'clube' ? 'clube / oficina' : 'aula') + (b.etiqueta ? ' · ' + b.etiqueta : ''),
+    details: [
+      { label: 'Sala', value: hzSalaNome_(b.salaId) }, { label: 'Dia', value: HZ_DIAS[b.dia - 1] || String(b.dia) },
+      { label: 'Início', value: b.inicio }, { label: 'Fim', value: b.fim },
+      { label: 'Tipo', value: b.tipo === 'clube' ? 'Clube / oficina' : 'Aula' }, { label: 'Etiqueta', value: b.etiqueta || '—', wide: true }
+    ],
+    fields: [
+      { key: 'salaId', label: 'Sala', type: 'select', value: b.salaId, options: salaOpts, half: true },
+      { key: 'dia', label: 'Dia', type: 'select', value: b.dia, options: diaOpts, half: true },
+      { key: 'inicio', label: 'Início', type: 'time', value: b.inicio, half: true },
+      { key: 'fim', label: 'Fim', type: 'time', value: b.fim, half: true },
+      { key: 'tipo', label: 'Tipo', type: 'select', value: b.tipo, options: [{ value: 'aula', label: 'Aula' }, { value: 'clube', label: 'Clube / oficina' }] },
+      { key: 'etiqueta', label: 'Etiqueta', type: 'text', value: b.etiqueta, maxlength: 60 }
+    ],
+    onSave: function(v, fail){
+      var r = hzValidar_({ id: b.id, salaId: v.salaId, dia: v.dia, inicio: v.inicio, fim: v.fim, tipo: v.tipo, etiqueta: v.etiqueta }, b.id);
+      if (r.error){ fail(hzErro_(r.error)); return; }
+      var novo = r.bloco; novo.id = b.id; novo.invalido = false;
+      HZ.blocos = HZ.blocos.map(function(x){ return x.id === b.id ? novo : x; });
+      HZ.sala = novo.salaId; hzEl_('hz-sala').value = HZ.sala;
+      closeRowModal_(); hzRender_(); hzAvisos_(r.avisos); toast('Bloco guardado.');
+      hzSend_('api_adminHorarioGuardar', { id: b.id, editar: true, salaId: novo.salaId, dia: novo.dia, inicio: novo.inicio, fim: novo.fim, tipo: novo.tipo, etiqueta: novo.etiqueta });
+    },
+    actions: [{ label: '✕ Apagar bloco', className: 'btn danger', onClick: function(){ hzApagar_(b); } }]
+  };
+}
+function hzApagar_(b){
+  if (!confirm('Apagar este bloco?\n\n' + hzSalaNome_(b.salaId) + ' · ' + (HZ_DIAS[b.dia - 1] || '') + ' ' + b.inicio + '–' + b.fim + (b.etiqueta ? ' · ' + b.etiqueta : '') + '\n\nAs sessões já abertas não são afetadas.')) return;
+  closeRowModal_();
+  HZ.blocos = HZ.blocos.filter(function(x){ return x.id !== b.id; });
+  hzRender_(); toast('Bloco apagado.');
+  hzSend_('api_adminHorarioApagar', b.id);
+}
+
+hzEl_('hz-sala').addEventListener('change', function(){ HZ.sala = this.value; hzEl_('hz-n-sala').value = HZ.sala; hzAvisos_([]); hzRender_(); });
+hzEl_('hz-add').addEventListener('click', function(){
+  var err = hzEl_('hz-add-erro'); err.textContent = '';
+  var b = { id: newClientId_(), salaId: hzEl_('hz-n-sala').value, dia: Number(hzEl_('hz-n-dia').value), inicio: hzEl_('hz-n-ini').value, fim: hzEl_('hz-n-fim').value, tipo: hzEl_('hz-n-tipo').value, etiqueta: hzEl_('hz-n-et').value };
+  var r = hzValidar_(b, '');
+  if (r.error){ err.textContent = hzErro_(r.error); return; }
+  var novo = r.bloco; novo.id = b.id; novo.invalido = false;
+  HZ.blocos.push(novo); HZ.sala = novo.salaId; hzEl_('hz-sala').value = HZ.sala;
+  hzEl_('hz-n-et').value = '';
+  hzRender_(); hzAvisos_(r.avisos); toast('Bloco adicionado.');
+  hzSend_('api_adminHorarioGuardar', { id: novo.id, salaId: novo.salaId, dia: novo.dia, inicio: novo.inicio, fim: novo.fim, tipo: novo.tipo, etiqueta: novo.etiqueta });
+});
+
+/* ---- copiar ---- */
+function hzCopiar_(o, msgConfirm, okMsg){
+  var err = hzEl_('hz-c-erro'); err.textContent = '';
+  if (!confirm(msgConfirm)) return;
+  gsRun('api_adminHorarioCopiar', adminState.token, o).then(function(res){
+    if (!res || !res.ok){ err.textContent = hzErro_(res && res.error); return; }
+    toast(okMsg(res)); loadHorarios_();
+  }).catch(function(){ err.textContent = 'Erro de ligação.'; });
+}
+hzEl_('hz-c-sala').addEventListener('click', function(){
+  var o = hzEl_('hz-c-orig').value, d = hzEl_('hz-c-dest').value, sub = hzEl_('hz-c-subst').checked;
+  if (!o || !d || o === d){ hzEl_('hz-c-erro').textContent = hzErro_('mesma_sala'); return; }
+  hzCopiar_({ modo: 'sala', salaOrigem: o, salaDestino: d, substituir: sub },
+    'Copiar o horário de ' + hzSalaNome_(o) + ' para ' + hzSalaNome_(d) + '?' + (sub ? '\n\nATENÇÃO: os blocos que ' + hzSalaNome_(d) + ' já tem serão apagados e substituídos.' : '\n\nOs blocos que já existirem iguais são ignorados.'),
+    function(r){ return r.criados + ' bloco(s) copiado(s)' + (r.removidos ? ', ' + r.removidos + ' substituído(s)' : '') + (r.ignorados ? ', ' + r.ignorados + ' já existia(m)' : '') + '.'; });
+});
+hzEl_('hz-d-copiar').addEventListener('click', function(){
+  var dest = [];
+  document.querySelectorAll('#hz-d-dest input:checked').forEach(function(c){ dest.push(Number(c.value)); });
+  var dOrig = Number(hzEl_('hz-d-orig').value), sub = hzEl_('hz-d-subst').checked;
+  dest = dest.filter(function(d){ return d !== dOrig; });
+  if (!dest.length){ hzEl_('hz-c-erro').textContent = hzErro_('sem_destino'); return; }
+  hzCopiar_({ modo: 'dia', salaOrigem: HZ.sala, diaOrigem: dOrig, diasDestino: dest, substituir: sub },
+    'Copiar ' + HZ_DIAS[dOrig - 1] + ' de ' + hzSalaNome_(HZ.sala) + ' para ' + dest.map(function(d){ return HZ_DIAS[d - 1]; }).join(', ') + '?' + (sub ? '\n\nATENÇÃO: os blocos desses dias serão apagados e substituídos.' : ''),
+    function(r){ return r.criados + ' bloco(s) copiado(s)' + (r.removidos ? ', ' + r.removidos + ' substituído(s)' : '') + '.'; });
+});
+
+/* ---- importar ---- */
+function hzDiaDe_(t){
+  var f = fold(t).trim();
+  if (/^[1-5]$/.test(f)) return Number(f);
+  var m = { seg: 1, ter: 2, qua: 3, qui: 4, sex: 5 }[f.slice(0, 3)];
+  return m || null;
+}
+function hzTipoDe_(t){
+  var f = fold(t).trim();
+  if (f === 'aula') return 'aula';
+  if (f.indexOf('clube') === 0 || f.indexOf('oficina') === 0) return 'clube';
+  return null;
+}
+function hzParse_(texto, sala, substituir){
+  var out = [], primeira = true;
+  var tmp = substituir ? [] : HZ.blocos.filter(function(b){ return b.salaId === sala; });
+  String(texto || '').split(/\r?\n/).forEach(function(linha){
+    if (!linha.trim()) return;
+    var sep = linha.indexOf('\t') !== -1 ? '\t' : (linha.indexOf(';') !== -1 ? ';' : ',');
+    var p = linha.split(sep).map(function(x){ return x.trim(); });
+    if (primeira){ primeira = false; if (fold(p[0]) === 'dia') return; }
+    var row = { diaTxt: p[0] || '', inicio: p[1] || '', fim: p[2] || '', tipoTxt: p[3] || '', etiqueta: p.slice(4).join(sep).trim(), erro: '', aviso: '' };
+    var dia = hzDiaDe_(row.diaTxt), tipo = hzTipoDe_(row.tipoTxt);
+    if (!dia) row.erro = 'Dia inválido (segunda a sexta).';
+    else if (hzMin_(row.inicio) === null || hzMin_(row.fim) === null) row.erro = 'Hora inválida.';
+    else if (!tipo) row.erro = 'Tipo inválido (aula ou clube).';
+    else {
+      var r = hzValidar_({ salaId: sala, dia: dia, inicio: row.inicio, fim: row.fim, tipo: tipo, etiqueta: row.etiqueta }, '', tmp);
+      if (r.error) row.erro = hzErro_(r.error);
+      else { row.bloco = r.bloco; row.aviso = r.avisos[0] || ''; tmp.push(r.bloco); }
+    }
+    out.push(row);
+  });
+  return out;
+}
+hzEl_('hz-i-prev').addEventListener('click', function(){
+  var err = hzEl_('hz-i-erro'); err.textContent = ''; hzEl_('hz-i-resumo').textContent = '';
+  var sala = hzEl_('hz-i-sala').value, sub = hzEl_('hz-i-subst').checked;
+  HZ.previa = hzParse_(hzEl_('hz-i-text').value, sala, sub);
+  var box = hzEl_('hz-i-box');
+  if (!HZ.previa.length){ box.classList.add('hidden'); err.textContent = 'Cola primeiro a lista.'; return; }
+  if (HZ.previa.length > 300){ box.classList.add('hidden'); err.textContent = 'No máximo 300 linhas de cada vez.'; return; }
+  var tbody = document.querySelector('#hz-i-table tbody'); tbody.innerHTML = '';
+  HZ.previa.forEach(function(r){
+    var tr = document.createElement('tr'); tr.innerHTML = '<td></td><td></td><td></td><td></td><td></td><td></td>';
+    tr.children[0].textContent = r.bloco ? HZ_DIAS[r.bloco.dia - 1] : (r.diaTxt || '—');
+    tr.children[1].textContent = r.bloco ? r.bloco.inicio : (r.inicio || '—');
+    tr.children[2].textContent = r.bloco ? r.bloco.fim : (r.fim || '—');
+    tr.children[3].textContent = r.bloco ? (r.bloco.tipo === 'clube' ? 'Clube / oficina' : 'Aula') : (r.tipoTxt || '—');
+    tr.children[4].textContent = r.etiqueta || '—';
+    tr.children[5].textContent = r.erro ? '❌ ' + r.erro : (r.aviso ? '⚠️ pronto — ' + r.aviso : '✅ pronto');
+    if (r.erro) tr.className = 'low';
+    tbody.appendChild(tr);
+  });
+  var ok = HZ.previa.filter(function(r){ return !r.erro; }).length;
+  var go = hzEl_('hz-i-go'); go.textContent = 'Importar ' + ok + ' bloco' + (ok === 1 ? '' : 's') + ' para ' + hzSalaNome_(sala); go.disabled = ok === 0;
+  box.classList.remove('hidden');
+});
+hzEl_('hz-i-go').addEventListener('click', function(){
+  var btn = this, sala = hzEl_('hz-i-sala').value, sub = hzEl_('hz-i-subst').checked, err = hzEl_('hz-i-erro'); err.textContent = '';
+  var validos = HZ.previa.filter(function(r){ return !r.erro; }).map(function(r){ return { dia: r.bloco.dia, inicio: r.bloco.inicio, fim: r.bloco.fim, tipo: r.bloco.tipo, etiqueta: r.bloco.etiqueta }; });
+  if (!validos.length) return;
+  if (!confirm('Importar ' + validos.length + ' bloco(s) para ' + hzSalaNome_(sala) + '?' + (sub ? '\n\nATENÇÃO: os blocos atuais desta sala serão apagados e substituídos.' : ''))) return;
+  btn.disabled = true;
+  gsRun('api_adminHorarioImportar', adminState.token, sala, validos, sub).then(function(res){
+    btn.disabled = false;
+    if (!res || !res.ok){ err.textContent = hzErro_(res && res.error); return; }
+    hzEl_('hz-i-resumo').textContent = '✅ ' + res.criados + ' criado(s)' + (res.ignorados ? ' · ' + res.ignorados + ' ignorado(s)' : '') + (res.removidos ? ' · ' + res.removidos + ' substituído(s)' : '') + '.';
+    hzEl_('hz-i-box').classList.add('hidden'); hzEl_('hz-i-text').value = ''; HZ.previa = [];
+    toast(res.criados + ' bloco(s) importado(s).'); HZ.sala = sala; loadHorarios_();
+  }).catch(function(){ btn.disabled = false; err.textContent = 'Erro de ligação. Confirma o horário antes de repetir.'; });
+});
+
+/* ---- exportar CSV e repor ---- */
+function hzCsv_(todas){
+  var lista = HZ.blocos.filter(function(b){ return todas || b.salaId === HZ.sala; });
+  if (!lista.length){ toast('Não há blocos para exportar.'); return; }
+  var linhas = [['Sala', 'Dia', 'Início', 'Fim', 'Tipo', 'Etiqueta']];
+  lista.slice().sort(function(x, y){ return fold(hzSalaNome_(x.salaId)).localeCompare(fold(hzSalaNome_(y.salaId))) || (x.dia - y.dia) || (hzMin_(x.inicio) - hzMin_(y.inicio)); })
+    .forEach(function(b){ linhas.push([hzSalaNome_(b.salaId), HZ_DIAS[b.dia - 1] || b.dia, b.inicio, b.fim, b.tipo, b.etiqueta]); });
+  var csv = '\uFEFF' + linhas.map(function(r){ return r.map(function(v){ return '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"'; }).join(','); }).join('\r\n');
+  var a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
+  a.download = 'horarios-' + (todas ? 'todas-as-salas' : fold(hzSalaNome_(HZ.sala)).replace(/[^a-z0-9]+/g, '-')) + '.csv';
+  document.body.appendChild(a); a.click(); document.body.removeChild(a);
+}
+hzEl_('hz-csv-sala').addEventListener('click', function(){ hzCsv_(false); });
+hzEl_('hz-csv-todas').addEventListener('click', function(){ hzCsv_(true); });
+hzEl_('hz-repor').addEventListener('click', function(){
+  var sala = HZ.sala, nome = hzSalaNome_(sala), err = hzEl_('hz-r-erro'); err.textContent = '';
+  if (HZ.origem.indexOf(sala) === -1){ err.textContent = hzErro_('sem_origem'); return; }
+  if (!confirm('Repor os horários de origem de ' + nome + '?\n\nTodos os blocos atuais desta sala serão apagados e substituídos pelos de arranque (os do código original).')) return;
+  if (!confirm('Confirmas mesmo? Só se desfaz restaurando a cópia de segurança. As sessões já abertas não são afetadas.')) return;
+  gsRun('api_adminHorarioRepor', adminState.token, sala, true).then(function(res){
+    if (!res || !res.ok){ err.textContent = hzErro_(res && res.error); return; }
+    toast('Horários de origem repostos (' + res.criados + ' blocos).'); loadHorarios_();
+  }).catch(function(){ err.textContent = 'Erro de ligação.'; });
+});
+
+/* ---- dias sem aulas ---- */
+var CAL = { salas: [], dias: [], hoje: '', sel: {} };
+function calFmt_(d){
+  var p = String(d).split('-'); if (p.length !== 3) return d;
+  var dt = new Date(Number(p[0]), Number(p[1]) - 1, Number(p[2]));
+  return ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'][dt.getDay()] + ' ' + p[2] + '/' + p[1] + '/' + p[0];
+}
+function calHoje_(){ var d = new Date(); return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); }
+function loadCalendario_(){
+  gsRunQ('api_adminCalendarioLer', adminState.token).then(function(res){
+    if (!res || !res.ok) return;
+    CAL.salas = res.salas || []; CAL.dias = res.dias || []; CAL.hoje = calHoje_(); CAL.sel = {};
+    calRender_();
+  }).catch(function(){
+    var el = hzEl_('cal-resumo');
+    if (el) el.textContent = 'Esta versão do servidor ainda não tem dias sem aulas (publica o Code.js novo).';
+  });
+}
+function calRender_(){
+  fillSalaSelect_(hzEl_('cal-sala'), CAL.salas, 'Todas as salas');
+  var soFuturos = hzEl_('cal-futuros').checked;
+  var lista = CAL.dias.filter(function(d){ return !soFuturos || d.data >= CAL.hoje; });
+  hzEl_('cal-resumo').textContent = lista.length + ' dia' + (lista.length === 1 ? '' : 's') + (soFuturos ? ' de hoje em diante' : ' no total') + '.';
+  var tbody = document.querySelector('#cal-table tbody'); tbody.innerHTML = '';
+  hzEl_('cal-todos').checked = false;
+  if (!lista.length){
+    var tr0 = document.createElement('tr'), td0 = document.createElement('td'); td0.colSpan = 5; td0.className = 'muted'; td0.textContent = 'Não há dias sem aulas marcados.';
+    tr0.appendChild(td0); tbody.appendChild(tr0); calAtualizaBarra_(); return;
+  }
+  lista.forEach(function(d){
+    var tr = document.createElement('tr'); tr.innerHTML = '<td></td><td></td><td></td><td></td><td></td>';
+    var cb = document.createElement('input'); cb.type = 'checkbox'; cb.style.width = 'auto'; cb.dataset.id = d.id; cb.checked = !!CAL.sel[d.id];
+    cb.setAttribute('aria-label', 'Selecionar ' + d.data);
+    cb.addEventListener('change', function(){ if (cb.checked) CAL.sel[d.id] = true; else delete CAL.sel[d.id]; calAtualizaBarra_(); });
+    tr.children[0].appendChild(cb);
+    tr.children[1].textContent = calFmt_(d.data);
+    tr.children[2].textContent = d.salaId ? d.sala : 'Todas as salas';
+    tr.children[3].textContent = d.motivo || '—';
+    var ac = tableActionsCell_(tr, 4);
+    ac.appendChild(rowModalBtn_({
+      kicker: 'Dias sem aulas', title: calFmt_(d.data), subtitle: d.salaId ? d.sala : 'Todas as salas',
+      details: [{ label: 'Data', value: calFmt_(d.data) }, { label: 'Sala', value: d.salaId ? d.sala : 'Todas as salas' }, { label: 'Motivo', value: d.motivo || '—', wide: true }, { label: 'Tipo', value: 'Sem aulas' }],
+      actions: [{ label: '✕ Apagar este dia', className: 'btn danger', onClick: function(){ closeRowModal_(); calApagar_([d.id]); } }]
+    }, false));
+    ac.appendChild(actBtn_('✕', 'Apagar dia', 'danger', function(){ calApagar_([d.id]); }));
+    tbody.appendChild(tr);
+  });
+  calAtualizaBarra_();
+}
+function calAtualizaBarra_(){
+  var n = Object.keys(CAL.sel).length, b = hzEl_('cal-apagar-sel');
+  b.disabled = !n; b.textContent = 'Apagar selecionados (' + n + ')';
+}
+function calApagar_(ids){
+  if (!ids.length) return;
+  if (!confirm('Apagar ' + (ids.length === 1 ? 'este dia' : ids.length + ' dias') + ' sem aulas?\n\nA sala volta a seguir o horário normal nesses dias.')) return;
+  var set = {}; ids.forEach(function(i){ set[i] = true; delete CAL.sel[i]; });
+  CAL.dias = CAL.dias.filter(function(d){ return !set[d.id]; });
+  calRender_(); toast(ids.length === 1 ? 'Dia apagado.' : ids.length + ' dias apagados.');
+  gsRunQ('api_adminCalendarioApagar', adminState.token, ids).then(function(res){
+    if (!res || !res.ok){ toast(hzErro_(res && res.error)); loadCalendario_(); }
+  }).catch(function(){ toast('Sem ligação — a repor o estado real.'); loadCalendario_(); });
+}
+hzEl_('cal-futuros').addEventListener('change', calRender_);
+hzEl_('cal-todos').addEventListener('change', function(){
+  var on = this.checked;
+  document.querySelectorAll('#cal-table tbody input[type=checkbox]').forEach(function(c){ c.checked = on; if (on) CAL.sel[c.dataset.id] = true; else delete CAL.sel[c.dataset.id]; });
+  calAtualizaBarra_();
+});
+hzEl_('cal-apagar-sel').addEventListener('click', function(){ calApagar_(Object.keys(CAL.sel)); });
+hzEl_('cal-add').addEventListener('click', function(){
+  var err = hzEl_('cal-erro'), btn = this; err.textContent = '';
+  var de = hzEl_('cal-de').value, ate = hzEl_('cal-ate').value || de, motivo = hzEl_('cal-motivo').value.trim();
+  if (!de){ err.textContent = 'Escolhe a data (ou a data inicial).'; return; }
+  if (ate < de){ err.textContent = hzErro_('datas_invalidas'); return; }
+  if (!motivo){ err.textContent = hzErro_('motivo_em_falta'); return; }
+  btn.disabled = true;
+  gsRun('api_adminCalendarioGuardar', adminState.token, { de: de, ate: ate, salaId: hzEl_('cal-sala').value, motivo: motivo, tipo: 'sem_aulas' }).then(function(res){
+    btn.disabled = false;
+    if (!res || !res.ok){ err.textContent = hzErro_(res && res.error); return; }
+    hzEl_('cal-motivo').value = ''; hzEl_('cal-de').value = ''; hzEl_('cal-ate').value = '';
+    toast(res.criados + ' dia(s) marcado(s)' + (res.ignorados ? ' · ' + res.ignorados + ' já estava(m) marcado(s)' : '') + '.');
+    loadCalendario_();
+  }).catch(function(){ btn.disabled = false; err.textContent = 'Erro de ligação.'; });
 });
 
 /* ============================================================

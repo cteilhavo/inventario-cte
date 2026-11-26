@@ -12,6 +12,8 @@
 <link rel="icon" href="favicon.ico" sizes="any">
 <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
 <link rel="icon" type="image/png" sizes="16x16" href="favicon-16.png">
+<link rel="preconnect" href="https://script.google.com">
+<link rel="preconnect" href="https://script.googleusercontent.com" crossorigin>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -629,6 +631,26 @@
   /* mesa/posto: escolher aluno (modo professor) */
   .pc-aluno{display:flex; justify-content:space-between; align-items:center; gap:8px; width:100%; margin:6px 0 0; text-align:left; padding:12px 14px; min-height:48px}
   .pc-aluno small{color:var(--ink-faint); font-weight:500}
+
+  /* ===== horários das salas e dias sem aulas ===== */
+  .hz-legenda{display:flex; gap:8px; margin-top:10px; flex-wrap:wrap}
+  .hz-chip{font-size:12px; font-weight:600; padding:3px 11px; border-radius:99px; border:1px solid}
+  .hz-chip.aula{background:var(--mint-dim); border-color:var(--mint); color:var(--mint)}
+  .hz-chip.clube{background:var(--amber-dim); border-color:var(--amber); color:var(--ink)}
+  .hz-scroll{overflow-x:auto; margin-top:12px; padding-bottom:4px}
+  .hz-grid{display:grid; grid-template-columns:repeat(5,minmax(130px,1fr)); gap:8px; min-width:680px}
+  .hz-col{display:flex; flex-direction:column; gap:6px; min-width:0}
+  .hz-col-h{font-size:11.5px; font-weight:700; text-transform:uppercase; letter-spacing:.06em; color:var(--ink-faint); padding:2px 2px 5px; border-bottom:2px solid var(--border)}
+  .hz-bloco{display:flex; flex-direction:column; gap:2px; text-align:left; width:100%; padding:7px 9px; margin:0; border-radius:10px; border:1px solid var(--border-strong); font:inherit; font-size:12.5px; color:var(--ink); cursor:pointer; line-height:1.25}
+  .hz-bloco b{font-size:12px; font-family:ui-monospace,"SF Mono",Consolas,monospace}
+  .hz-bloco span{color:var(--ink-soft); overflow-wrap:anywhere}
+  .hz-bloco.aula{background:var(--mint-dim); border-color:var(--mint)}
+  .hz-bloco.clube{background:var(--amber-dim); border-color:var(--amber)}
+  .hz-bloco:hover{filter:brightness(.96)}
+  .hz-vazio{color:var(--ink-faint); font-size:12px; padding:4px 2px}
+  .hz-dias-dest{display:flex; flex-wrap:wrap; gap:6px 16px; margin:4px 0 8px}
+  .hz-dias-dest label{display:flex; align-items:center; gap:6px; margin:0; font-weight:400; text-transform:none; font-size:13px; color:var(--ink)}
+  .hz-dias-dest input{width:auto}
 </style>
 </head>
 <body>
@@ -1076,6 +1098,8 @@
       <div class="card" data-sub="lista" data-sub-label="Lista">
         <span class="tag">utilizadores existentes</span>
         <h2>Lista</h2>
+        <div class="grid3"><div><label>Pesquisar</label><input type="text" id="users-search" placeholder="Nome, email ou tipo…" autocomplete="off"></div></div>
+        <div class="muted" id="users-summary" style="margin-top:6px"></div>
         <div class="table-wrap"><table id="users-table"><thead><tr><th>Nome</th><th>Tipo</th><th>PIN</th><th>Email</th><th aria-label="Ações"></th></tr></thead><tbody></tbody></table></div>
         <div style="margin-top:16px;padding-top:14px;border-top:1px solid var(--border)">
           <div style="display:flex;flex-wrap:wrap;align-items:center;gap:10px">
@@ -1160,7 +1184,9 @@
           </div>
         </div>
         <button class="btn secondary" id="hist-export" type="button">⬇ Exportar CSV</button>
+        <label style="display:flex;align-items:center;gap:8px;font-weight:400;text-transform:none;font-size:13px;margin-top:10px"><input type="checkbox" id="hist-filter-arquivo" style="width:auto"> Ver o arquivo (movimentos mais antigos, só consulta)</label>
         <button class="btn secondary" id="hist-export-pdf" type="button">📄 Exportar PDF (resultados filtrados)</button>
+        <div class="muted" id="hist-summary" style="margin-top:8px"></div>
         <div class="table-wrap"><table id="hist-table"><thead><tr><th>Data/Hora</th><th>Valência</th><th>Item</th><th>Tipo</th><th>Qtd.</th><th>Nome</th><th>Tipo utiliz.</th><th>Estado</th><th aria-label="Ações"></th></tr></thead><tbody></tbody></table></div>
       </div>
     </div>
@@ -1472,6 +1498,111 @@
         <div id="email-modelo-editor" class="hidden"></div>
       </div>
 
+      <div class="card" data-sub="horarios" data-sub-label="Horários">
+        <span class="tag">horário geral</span>
+        <h2>Horário geral da escola</h2>
+        <p class="muted">Define o dia escolar usado nos prazos de devolução do quiosque. Os valores de origem são 08:30 às 17:00, aulas de 90 minutos e intervalos de 15. Só se alteram (opcional) nas chaves <code>escolaInicio</code>, <code>escolaFim</code>, <code>escolaAulaMin</code>, <code>escolaMeiaAulaMin</code> e <code>escolaIntervaloMin</code> da folha Config.</p>
+        <div class="created-box" id="hz-escola">—</div>
+      </div>
+
+      <div class="card" data-sub="horarios">
+        <span class="tag">horário semanal</span>
+        <h2>Horário das salas</h2>
+        <p class="muted">Aulas e clubes/oficinas de cada sala (segunda a sexta). Durante um bloco a sala está autorizada para os alunos usarem os computadores até ao fim do bloco; se houver aula e clube ao mesmo tempo, a aula tem prioridade. As alterações têm efeito imediato. <b>As sessões já abertas não são afetadas</b>: mantêm a hora de fim com que foram abertas.</p>
+        <label for="hz-sala">Sala</label>
+        <select id="hz-sala"></select>
+        <div class="muted" id="hz-resumo" style="margin-top:8px"></div>
+        <div class="notice hidden" id="hz-aviso" role="status"></div>
+        <div class="hz-legenda"><span class="hz-chip aula">Aula</span><span class="hz-chip clube">Clube / oficina</span></div>
+        <div class="hz-scroll"><div class="hz-grid" id="hz-grid"></div></div>
+        <div class="table-wrap"><table id="hz-table"><thead><tr><th>Dia</th><th>Início</th><th>Fim</th><th>Tipo</th><th>Etiqueta</th><th aria-label="Ações"></th></tr></thead><tbody></tbody></table></div>
+      </div>
+
+      <div class="card" data-sub="horarios">
+        <span class="tag">novo bloco</span>
+        <h2>Adicionar bloco</h2>
+        <div class="grid3">
+          <div><label for="hz-n-sala">Sala</label><select id="hz-n-sala"></select></div>
+          <div><label for="hz-n-dia">Dia</label><select id="hz-n-dia"><option value="1">Segunda-feira</option><option value="2">Terça-feira</option><option value="3">Quarta-feira</option><option value="4">Quinta-feira</option><option value="5">Sexta-feira</option></select></div>
+          <div><label for="hz-n-tipo">Tipo</label><select id="hz-n-tipo"><option value="aula">Aula</option><option value="clube">Clube / oficina</option></select></div>
+        </div>
+        <div class="grid3">
+          <div><label for="hz-n-ini">Início</label><input type="time" id="hz-n-ini" value="08:30"></div>
+          <div><label for="hz-n-fim">Fim</label><input type="time" id="hz-n-fim" value="10:00"></div>
+          <div><label for="hz-n-et">Etiqueta (opcional)</label><input type="text" id="hz-n-et" maxlength="60" placeholder="ex.: P.S.I. · 12.º F" autocomplete="off"></div>
+        </div>
+        <button class="btn" id="hz-add" type="button">Adicionar bloco</button>
+        <div class="error" id="hz-add-erro"></div>
+      </div>
+
+      <div class="card" data-sub="horarios">
+        <span class="tag">copiar</span>
+        <h2>Copiar horários</h2>
+        <h3>De uma sala para outra</h3>
+        <div class="grid2">
+          <div><label for="hz-c-orig">Sala de origem</label><select id="hz-c-orig"></select></div>
+          <div><label for="hz-c-dest">Sala de destino</label><select id="hz-c-dest"></select></div>
+        </div>
+        <label style="display:flex;align-items:center;gap:8px;font-weight:400;text-transform:none;font-size:13px"><input type="checkbox" id="hz-c-subst" style="width:auto"> Substituir os blocos que a sala de destino já tem</label>
+        <button class="btn secondary" id="hz-c-sala" type="button">Copiar horário da sala</button>
+        <h3>De um dia para outros dias (na sala escolhida em «Horário das salas»)</h3>
+        <label for="hz-d-orig">Dia de origem</label>
+        <select id="hz-d-orig"><option value="1">Segunda-feira</option><option value="2">Terça-feira</option><option value="3">Quarta-feira</option><option value="4">Quinta-feira</option><option value="5">Sexta-feira</option></select>
+        <label>Copiar para</label>
+        <div class="hz-dias-dest" id="hz-d-dest"><label><input type="checkbox" value="1"> Seg</label><label><input type="checkbox" value="2"> Ter</label><label><input type="checkbox" value="3"> Qua</label><label><input type="checkbox" value="4"> Qui</label><label><input type="checkbox" value="5"> Sex</label></div>
+        <label style="display:flex;align-items:center;gap:8px;font-weight:400;text-transform:none;font-size:13px"><input type="checkbox" id="hz-d-subst" style="width:auto"> Substituir os blocos que esses dias já têm</label>
+        <button class="btn secondary" id="hz-d-copiar" type="button">Copiar dia</button>
+        <div class="error" id="hz-c-erro"></div>
+      </div>
+
+      <div class="card" data-sub="horarios">
+        <span class="tag">importar · exportar · repor</span>
+        <h2>Importar, exportar e repor</h2>
+        <h3>Importar uma lista</h3>
+        <p class="muted">Uma linha por bloco: <b>dia; início; fim; tipo; etiqueta</b> (dia = segunda a sexta ou 1 a 5; tipo = aula ou clube). Também funciona se copiares as colunas de uma folha de cálculo.</p>
+        <label for="hz-i-sala">Sala</label>
+        <select id="hz-i-sala"></select>
+        <textarea id="hz-i-text" rows="6" placeholder="segunda; 08:30; 10:00; aula; P.S.I. · 12.º F&#10;terça; 14:30; 15:15; clube; ORCA"></textarea>
+        <label style="display:flex;align-items:center;gap:8px;font-weight:400;text-transform:none;font-size:13px"><input type="checkbox" id="hz-i-subst" style="width:auto"> Substituir o horário atual desta sala</label>
+        <button class="btn secondary" id="hz-i-prev" type="button">Pré-visualizar</button>
+        <div class="error" id="hz-i-erro"></div>
+        <div class="muted" id="hz-i-resumo"></div>
+        <div id="hz-i-box" class="hidden">
+          <div class="table-wrap"><table id="hz-i-table"><thead><tr><th>Dia</th><th>Início</th><th>Fim</th><th>Tipo</th><th>Etiqueta</th><th>Estado</th></tr></thead><tbody></tbody></table></div>
+          <button class="btn" id="hz-i-go" type="button">Importar</button>
+        </div>
+        <h3>Exportar</h3>
+        <button class="btn secondary" id="hz-csv-sala" type="button">⬇ CSV desta sala</button>
+        <button class="btn secondary" id="hz-csv-todas" type="button">⬇ CSV de todas as salas</button>
+        <h3>Repor horários de origem</h3>
+        <p class="muted">Apaga os blocos da sala escolhida em «Horário das salas» e repõe os de arranque. Nunca acontece sozinho e pede dupla confirmação. Só existe para as salas que vieram com horário de origem.</p>
+        <button class="btn danger" id="hz-repor" type="button">↺ Repor horários de origem desta sala</button>
+        <div class="error" id="hz-r-erro"></div>
+      </div>
+
+      <div class="card" data-sub="semaulas" data-sub-label="Dias sem aulas">
+        <span class="tag">feriados e pausas</span>
+        <h2>Dias sem aulas</h2>
+        <p class="muted">Nesses dias a sala não tem blocos de horário: fica fechada para os alunos. Professores e a coordenação CTE continuam a poder abri-la (professores até ao limite do dia letivo; a coordenação à hora que quiser). As sessões já abertas não são afetadas.</p>
+        <div class="grid3">
+          <div><label for="cal-de">Dia (ou primeiro dia)</label><input type="date" id="cal-de"></div>
+          <div><label for="cal-ate">Último dia (opcional)</label><input type="date" id="cal-ate"></div>
+          <div><label for="cal-sala">Sala</label><select id="cal-sala"></select></div>
+        </div>
+        <label for="cal-motivo">Motivo</label>
+        <input type="text" id="cal-motivo" maxlength="100" placeholder="ex.: Pausa do Natal, visita de estudo" autocomplete="off">
+        <button class="btn" id="cal-add" type="button">Marcar dia(s) sem aulas</button>
+        <div class="error" id="cal-erro"></div>
+      </div>
+      <div class="card" data-sub="semaulas">
+        <span class="tag">marcados</span>
+        <h2>Dias marcados</h2>
+        <label style="display:flex;align-items:center;gap:8px;font-weight:400;text-transform:none;font-size:13px"><input type="checkbox" id="cal-futuros" checked style="width:auto"> Só de hoje em diante</label>
+        <div class="muted" id="cal-resumo" style="margin-top:6px"></div>
+        <button class="btn danger" id="cal-apagar-sel" type="button" disabled>Apagar selecionados (0)</button>
+        <div class="table-wrap"><table id="cal-table"><thead><tr><th><input type="checkbox" id="cal-todos" style="width:auto" aria-label="Selecionar todos"></th><th>Data</th><th>Sala</th><th>Motivo</th><th aria-label="Ações"></th></tr></thead><tbody></tbody></table></div>
+      </div>
+
       <div class="card" style="margin-top:14px" data-sub="registo" data-sub-label="Registo de avisos">
         <span class="tag">registo de avisos</span>
         <h2>Últimas tentativas de envio</h2>
@@ -1496,6 +1627,31 @@
         <div id="dg-result" class="muted"></div>
         <p class="muted" id="dg-tz"></p>
         <label style="display:flex;align-items:center;gap:8px;font-weight:400;text-transform:none;font-size:13px"><input type="checkbox" id="dg-atraso" style="width:auto"> Enviar um lembrete por email a quem tem material em atraso (em dias de aulas, no máximo um por pessoa e por dia)</label>
+      </div>
+
+      <div class="card" data-sub="resumos" data-sub-label="Resumos de saldos">
+        <span class="tag">desempenho</span>
+        <h2>Resumos de saldos</h2>
+        <p class="muted">Para a aplicação continuar rápida com muitos anos de histórico, os saldos, o material em posse e os danificados ficam guardados em folhas de resumo (ResumoSaldos, ResumoPosse, ResumoDanos). São derivados da folha Movimentos, que continua a ser a fonte de verdade, e podem ser reconstruídos a qualquer momento. Uma verificação automática corre de madrugada e corrige qualquer diferença.</p>
+        <div id="res-estado" class="muted" style="margin:8px 0"></div>
+        <button class="btn secondary" id="res-verify" type="button">🔎 Verificar agora</button>
+        <button class="btn secondary" id="res-rebuild" type="button">🔄 Reconstruir resumos</button>
+        <div id="res-resultado" class="muted" style="margin-top:8px"></div>
+      </div>
+
+      <div class="card acc-amber" data-sub="arquivo" data-sub-label="Arquivo de movimentos">
+        <span class="tag">histórico antigo</span>
+        <h2>Arquivo de movimentos antigos</h2>
+        <p class="muted">Passa os movimentos com mais de alguns anos para a folha MovimentosArquivo, para a aplicação continuar rápida. <b>Só acontece quando carregas em «Arquivar agora»</b>, depois de uma cópia de segurança completa. Os saldos não mudam, o material ainda por devolver e os danificados ficam sempre em Movimentos, e o arquivo continua consultável no Histórico («Ver o arquivo»). Se for interrompido a meio, recupera-se sozinho.</p>
+        <div id="arq-estado" class="muted" style="margin:8px 0"></div>
+        <label for="arq-anos">Arquivar movimentos com mais de</label>
+        <select id="arq-anos" style="max-width:220px"><option value="2">2 anos</option><option value="3" selected>3 anos</option><option value="4">4 anos</option><option value="5">5 anos</option><option value="7">7 anos</option><option value="10">10 anos</option></select>
+        <div style="display:flex;gap:8px;flex-wrap:wrap">
+          <button class="btn secondary" id="arq-simular" type="button">🔎 Simular (não altera nada)</button>
+          <button class="btn amber" id="arq-executar" type="button">📦 Arquivar agora</button>
+          <button class="btn danger hidden" id="arq-concluir" type="button">Concluir arquivo interrompido</button>
+        </div>
+        <div id="arq-resultado" class="muted" style="margin-top:8px"></div>
       </div>
 
       <div class="card acc-teal" data-sub="copias" data-sub-label="Cópias de segurança">
