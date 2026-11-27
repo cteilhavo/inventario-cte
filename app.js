@@ -52,7 +52,7 @@ var API_URL = String(window.API_URL || '').trim();
 var API_TIMEOUT_MS = 30000;
 // Tem de coincidir com CODE_REV no Code.gs. Serve só de diagnóstico: se o servidor
 // publicado (ou a página em cache) estiver noutra versão, a pré-visualização avisa.
-var CODE_REV_ESPERADA = '2026-11-25-a';
+var CODE_REV_ESPERADA = '2026-11-27-a';
 (function verificarConfiguracao(){
   if (/^https:\/\/.+/.test(API_URL)) return;
   window.addEventListener('load', function(){
@@ -363,6 +363,19 @@ function roleLabel(r){
 function fold(s){ return String(s == null ? '' : s).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, ''); }
 function unitLabel(u){ return u === 'ml' ? 'ml' : (u === 'g' ? 'g' : 'un'); }
 function fmtQty(n){ var num = Number(n)||0; return (Math.round(num*100)/100).toLocaleString('pt-PT'); }
+// Quantidades a 6 casas decimais (evita 0,30000000000000004). Usado nas regras do saldo.
+function arredQ_(n){ return Math.round((Number(n) || 0) * 1e6) / 1e6; }
+function excedeSaldo_(q, saldo){ return arredQ_(q) > arredQ_(saldo); }
+function saldoNeg_(saldo){ return arredQ_(saldo) < 0; }
+function semSaldo_(saldo){ return !(arredQ_(saldo) > 0); }
+// Mensagem quando o servidor recusa um consumo por falta de stock (res.disponivel = saldo restante).
+function msgSemSaldo_(res, unidade){
+  var d = Math.max(0, Number(res && res.disponivel) || 0);
+  return d > 0
+    ? 'Só há ' + fmtQty(d) + ' ' + unitLabel(unidade) + ' disponíveis. Atualizei os valores.'
+    : 'Já não há stock suficiente. Atualizei os valores.';
+}
+function ehRecusaConsumo_(res){ return !!(res && res.error === 'sem_stock' && res.disponivel !== undefined); }
 function fmtDateTime(iso){
   try{ var d = new Date(iso); return d.toLocaleString('pt-PT'); } catch(e){ return iso; }
 }
@@ -687,14 +700,18 @@ function renderRequestItems(){
       input.type = 'number'; input.min = '0'; input.step = (it.unidade === 'un' ? '1' : 'any'); input.placeholder = 'Quantidade (' + unitLabel(it.unidade) + ')';
       var btn = document.createElement('button');
       btn.className = 'btn'; btn.type = 'button'; btn.textContent = 'Registar consumo';
+      var semStockC = semSaldo_(it.saldo);
+      input.max = String(Math.max(0, arredQ_(it.saldo))); // só indica o limite; não bloqueia a escrita
+      input.disabled = semStockC; btn.disabled = semStockC;
       btn.addEventListener('click', function(){
         var q = Number(input.value);
         if (!q || q <= 0){ toast('Indica uma quantidade válida.'); return; }
-        if (q > it.saldo && !confirm('Vais consumir mais do que o saldo disponível (' + fmtQty(it.saldo) + ' ' + unitLabel(it.unidade) + '). Confirmas?')) return;
-        doAction('api_registerConsumo', it.id, q, 'Registaste ' + fmtQty(q) + ' ' + unitLabel(it.unidade) + ' de "' + it.nome + '".');
+        if (excedeSaldo_(q, it.saldo)){ toast('Só há ' + fmtQty(Math.max(0, it.saldo)) + ' ' + unitLabel(it.unidade) + ' disponíveis.'); return; }
+        doAction('api_registerConsumo', it.id, q, 'Registaste ' + fmtQty(q) + ' ' + unitLabel(it.unidade) + ' de "' + it.nome + '".', it.unidade);
       });
       qr.appendChild(input); qr.appendChild(btn);
       card.appendChild(qr);
+      if (semStockC){ var wC = document.createElement('p'); wC.className = 'muted'; wC.textContent = 'Sem stock disponível de momento.'; card.appendChild(wC); }
     } else {
       var slots = kioskData.slots || [];
       var prazoWrap = document.createElement('div');
@@ -950,12 +967,12 @@ function novoPedidoId_(){
   return h.slice(0,8) + '-' + h.slice(8,12) + '-' + h.slice(12,16) + '-' + h.slice(16,20) + '-' + h.slice(20);
 }
 
-function doAction(fnName, itemId, qty, successMsg){
+function doAction(fnName, itemId, qty, successMsg, unidade){
   if (kioskState.busy) return;
   kioskState.busy = true;
   gsRun(KIOSK_METODOS[fnName] || fnName, kioskState.token, itemId, qty, novoPedidoId_()).then(function(res){
     if (res.ok) applyKioskOptimistic_(fnName, itemId, qty);
-    handleActionResult(res, successMsg);
+    handleActionResult(res, successMsg, unidade);
   }).catch(function(){ toast('Erro de ligação. Tenta outra vez.'); })
     .then(function(){ kioskState.busy = false; });
 }
@@ -993,9 +1010,10 @@ function applyKioskOptimistic_(fnName, itemId, qty){
   }
 }
 
-function handleActionResult(res, successMsg){
+function handleActionResult(res, successMsg, unidade){
   if (!res.ok){
-    var msg = res.error === 'excede_posse' ? 'Não tens essa quantidade na tua posse.'
+    var msg = ehRecusaConsumo_(res) ? msgSemSaldo_(res, unidade)
+      : res.error === 'excede_posse' ? 'Não tens essa quantidade na tua posse.'
       : res.error === 'detalhes_em_falta' ? 'Preenche as perguntas sobre o dano.'
       : res.error === 'sem_stock' ? 'Já não há equipamento suficiente disponível.'
       : res.error === 'prazo_invalido' ? 'O prazo escolhido já passou. Escolhe outro.'
@@ -2515,7 +2533,7 @@ function renderStockTab(){
     tr.children[2].textContent = it.categoria === 'consumivel' ? 'consumível' : 'equipamento';
     tr.children[3].textContent = fmtQty(it.stockInicial) + ' ' + unitLabel(it.unidade);
     tr.children[4].textContent = it.limiteMinimo > 0 ? (fmtQty(it.limiteMinimo) + ' ' + unitLabel(it.unidade)) : '—';
-    tr.children[5].textContent = fmtQty(it.saldo) + ' ' + unitLabel(it.unidade) + (low ? ' ⚠️' : '') + (it.indisponivel > 0 ? ' (' + fmtQty(it.indisponivel) + ' indisponível)' : '');
+    tr.children[5].textContent = fmtQty(it.saldo) + ' ' + unitLabel(it.unidade) + (saldoNeg_(it.saldo) ? ' ⚠️ saldo negativo' : (low ? ' ⚠️' : '')) + (it.indisponivel > 0 ? ' (' + fmtQty(it.indisponivel) + ' indisponível)' : '');
     tableActionsCell_(tr, 6).appendChild(rowModalBtn_({
       kicker: 'Stock',
       title: it.nome,
@@ -2527,7 +2545,7 @@ function renderStockTab(){
         { label: 'Unidade', value: unitLabel(it.unidade) },
         { label: 'Existência inicial', value: fmtQty(it.stockInicial) + ' ' + unitLabel(it.unidade) },
         { label: 'Limite mínimo', value: it.limiteMinimo > 0 ? fmtQty(it.limiteMinimo) + ' ' + unitLabel(it.unidade) : 'Sem aviso' },
-        { label: 'Saldo atual', value: fmtQty(it.saldo) + ' ' + unitLabel(it.unidade) + (low ? ' ⚠️ abaixo do limite' : '') },
+        { label: 'Saldo atual', value: fmtQty(it.saldo) + ' ' + unitLabel(it.unidade) + (saldoNeg_(it.saldo) ? ' ⚠️ saldo negativo — corrige com uma reposição ou corrigindo o movimento' : (low ? ' ⚠️ abaixo do limite' : '')) },
         { label: 'Indisponível', value: it.indisponivel > 0 ? fmtQty(it.indisponivel) + ' ' + unitLabel(it.unidade) + ' (danificado)' : '—' }
       ]
     }, false));
@@ -2735,13 +2753,23 @@ function histPintar_(){
       onSave: function(v, fail){
         var q = Number(v.quantidade);
         if (!q || q <= 0){ fail('Indica uma quantidade válida.'); return; }
-        var delta = q - m.quantidade;
-        adjustStockSaldo_(m.itemId, movementSign_(m.tipo) * delta);
-        m.quantidade = q;
-        closeRowModal_();
-        renderAllAdminTabs(true);
-        toast('Movimento corrigido.');
-        bgRun_('api_adminUpdateMovementQty', adminState.token, m.id, q);
+        // O servidor decide primeiro: aumentar um consumo/requisição que deixe o saldo abaixo de 0 é recusado.
+        gsRun('api_adminUpdateMovementQty', adminState.token, m.id, q).then(function(res){
+          if (!res || !res.ok){
+            if (res && res.error === 'saldo_negativo'){
+              fail('Esta correção deixaria o saldo em ' + fmtQty(res.saldoDepois) + ' ' + unitLabel(m.unidade) + '. O máximo para este movimento é ' + fmtQty(res.maximo) + ' ' + unitLabel(m.unidade) + '. Repõe stock primeiro, se for preciso.');
+            } else if (res && res.error === 'nao_encontrado'){
+              fail('Este movimento já não existe. Atualiza a página.');
+            } else fail('Não foi possível guardar a correção.');
+            return;
+          }
+          var delta = q - m.quantidade;
+          adjustStockSaldo_(m.itemId, movementSign_(m.tipo) * delta);
+          m.quantidade = q;
+          closeRowModal_();
+          renderAllAdminTabs(true);
+          toast(res.negativo ? '⚠️ Movimento corrigido, mas o saldo ficou em ' + fmtQty(res.saldoDepois) + ' ' + unitLabel(m.unidade) + '. Repõe stock ou corrige o movimento.' : 'Movimento corrigido.');
+        }).catch(function(){ fail('Erro de ligação. Confirma o movimento antes de repetir.'); });
       },
       actions: [
         { label: '📄 PDF deste movimento', onClick: function(){ exportPdf_([m], 'movimento-cte', true); } }
@@ -2751,12 +2779,14 @@ function histPintar_(){
     var btnDel_ = actBtn_('✕', 'Eliminar movimento', 'danger', function(){
       if (!confirm('Eliminar este movimento? O saldo é recalculado automaticamente.')) return;
       adjustStockSaldo_(m.itemId, -movementSign_(m.tipo) * m.quantidade);
+      var stEl_ = dashCache.stock.filter(function(x){ return x.id === m.itemId; })[0];
+      var ficouNeg_ = !!(stEl_ && movementSign_(m.tipo) > 0 && saldoNeg_(stEl_.saldo));
       dashCache.movements = dashCache.movements.filter(function(x){ return x.id !== m.id; });
       _lastHistRows = _lastHistRows.filter(function(id){ return id !== m.id; });
       histState.rows = histState.rows.filter(function(x){ return x.id !== m.id; });
       if (tr.parentNode) tr.parentNode.removeChild(tr);
       renderAllAdminTabs(true);
-      toast('Movimento eliminado.');
+      toast(ficouNeg_ ? '⚠️ Movimento eliminado, mas o saldo de "' + m.itemNome + '" ficou em ' + fmtQty(stEl_.saldo) + ' ' + unitLabel(m.unidade) + '. Repõe stock ou corrige.' : 'Movimento eliminado.');
       bgRun_('api_adminDeleteMovement', adminState.token, m.id);
     });
     if (!histState.arq) ac.appendChild(btnDel_);
@@ -3646,6 +3676,7 @@ function renderHomeTab(){
   }
   section('Material em atraso', late.map(function(o){ return [o.itemNome + ' — ' + o.nomeUser, 'desde ' + fmtPrazo_(o.prazo)]; }));
   section('Pedidos de requisição por decidir', preq.map(function(r){ return [r.itemNome + ' — ' + r.nomeUser, r.dias + ' dias']; }));
+  section('Saldos negativos', dashCache.stock.filter(function(i){ return saldoNeg_(i.saldo); }).map(function(i){ return [i.nome + ' — ' + i.armarioNome, fmtQty(i.saldo) + ' ' + unitLabel(i.unidade)]; }));
   section('Stock baixo', low.map(function(i){ return [i.nome + ' — ' + i.armarioNome, fmtQty(i.saldo) + ' ' + unitLabel(i.unidade)]; }));
   section('Equipamento danificado por tratar', dmg.map(function(d){ return [d.itemNome + ' — ' + d.nomeUser, DMG_LABELS[d.estadoReparacao] || '']; }));
   section('Material por devolver', out.map(function(o){ return [o.itemNome + ' — ' + o.nomeUser, fmtQty(o.qty) + ' ' + unitLabel(o.unidade)]; }));
@@ -4437,7 +4468,7 @@ function renderProfInv_(){
   document.getElementById(id).addEventListener('change', renderProfInv_);
 });
 
-function profAfterMove_(res, okMsg){
+function profAfterMove_(res, okMsg, unidade){
   if (!res.ok){
     if (res.error === 'sessao_invalida'){ profExpired_(); return; }
     var m = { sem_stock: 'Já não há equipamento suficiente disponível.', prazo_invalido: 'A hora escolhida já passou. Escolhe outra.', dias_invalidos: 'Indica um número de dias válido.',
@@ -4445,7 +4476,7 @@ function profAfterMove_(res, okMsg){
               excede_posse: 'Não tens essa quantidade na tua posse.', detalhes_em_falta: 'Preenche as perguntas sobre o dano.',
               reservado: 'Este equipamento está reservado por outra pessoa nesse período.', nada_por_devolver: 'Já não tens este material por devolver.',
               ocupado: 'O sistema está a registar outro movimento. Tenta outra vez dentro de instantes.', item_fora_da_valencia: 'Este material já não pertence a essa valência. Atualiza a página.' };
-    toast(m[res.error] || 'Não foi possível registar. Tenta outra vez.');
+    toast(ehRecusaConsumo_(res) ? msgSemSaldo_(res, unidade) : (m[res.error] || 'Não foi possível registar. Tenta outra vez.'));
     if (res.error === 'sem_stock' || res.error === 'prazo_invalido' || res.error === 'excede_posse') loadProf_();
     return;
   }
@@ -4486,18 +4517,22 @@ function buildProfCard_(it, d, defQty){
     var row = document.createElement('div'); row.className = 'qty-row';
     var inp = document.createElement('input'); inp.type = 'number'; inp.min = '0'; inp.step = (it.unidade === 'un' ? '1' : 'any'); inp.placeholder = 'Quantidade (' + unitLabel(it.unidade) + ')';
     var b = document.createElement('button'); b.className = 'btn'; b.type = 'button'; b.textContent = 'Registar consumo';
+    var semStockP = semSaldo_(it.saldo);
+    inp.max = String(Math.max(0, arredQ_(it.saldo))); // só indica o limite; não bloqueia a escrita
+    inp.disabled = semStockP; b.disabled = semStockP;
     b.addEventListener('click', function(){
       var q = Number(inp.value);
       if (!q || q <= 0){ toast('Indica uma quantidade válida.'); return; }
-      if (q > it.saldo && !confirm('Vais consumir mais do que o saldo disponível (' + fmtQty(it.saldo) + ' ' + unitLabel(it.unidade) + '). Confirmas?')) return;
+      if (excedeSaldo_(q, it.saldo)){ toast('Só há ' + fmtQty(Math.max(0, it.saldo)) + ' ' + unitLabel(it.unidade) + ' disponíveis.'); return; }
       if (profState.busy) return;
       profState.busy = true;
       gsRun('api_profConsumo', profState.token, it.id, q, novoPedidoId_()).then(function(res){
-        profAfterMove_(res, 'Registaste ' + fmtQty(q) + ' ' + unitLabel(it.unidade) + ' de "' + it.nome + '".');
+        profAfterMove_(res, 'Registaste ' + fmtQty(q) + ' ' + unitLabel(it.unidade) + ' de "' + it.nome + '".', it.unidade);
       }).catch(function(){ toast('Erro de ligação. Tenta outra vez.'); })
         .then(function(){ profState.busy = false; });
     });
     row.appendChild(inp); row.appendChild(b); card.appendChild(row);
+    if (semStockP){ var wP = document.createElement('p'); wP.className = 'muted'; wP.textContent = 'Sem stock disponível de momento.'; card.appendChild(wP); }
     return card;
   }
 
