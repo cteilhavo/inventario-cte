@@ -7,6 +7,34 @@
 <script>(function(){var t="light";try{t=localStorage.getItem("cte-theme")||"light";}catch(e){}document.documentElement.setAttribute("data-theme",t==="dark"?"dark":"light");})();</script>
 <title>Inventário CTE</title>
 <link rel="manifest" href="manifest.webmanifest">
+<script>
+(function(){
+  var qs = location.search;
+  var link = document.querySelector('link[rel="manifest"]');
+  if (!qs || !link || !window.fetch || !window.URL) return;
+  var p = new URLSearchParams(qs);
+  var nome = 'Inventário CTE';
+  if (p.get('admin') === '1') nome = 'CTE Admin';
+  else if (p.get('prof') === '1') nome = 'CTE Professor';
+  else if (p.get('pc')) nome = 'CTE Posto';
+  else if (p.get('sala')) nome = 'CTE Mesa';
+  var base = new URL('./', location.href).href;
+  var original = link.href;
+  fetch(original).then(function(r){ return r.json(); }).catch(function(){ return {}; }).then(function(m){
+    m = m || {};
+    m.name = nome; m.short_name = nome;
+    m.start_url = base + qs;
+    m.id = base + qs;
+    m.scope = base;
+    if (!m.display) m.display = 'standalone';
+    if (!m.icons || !m.icons.length){
+      m.icons = [{ src: 'icon-192.png', sizes: '192x192', type: 'image/png' }, { src: 'icon-512.png', sizes: '512x512', type: 'image/png' }];
+    }
+    m.icons = m.icons.map(function(i){ i.src = new URL(i.src, original).href; return i; });
+    link.href = URL.createObjectURL(new Blob([JSON.stringify(m)], { type: 'application/manifest+json' }));
+  });
+})();
+</script>
 <meta name="theme-color" content="#1F3A93">
 <link rel="apple-touch-icon" href="icon-192.png">
 <link rel="icon" href="favicon.ico" sizes="any">
