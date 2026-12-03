@@ -683,7 +683,7 @@
 </head>
 <body>
 
-<button class="theme-toggle" id="theme-toggle" type="button" title="Alternar tema claro / escuro" aria-label="Alternar tema claro / escuro"></button>
+<button class="theme-toggle" id="theme-toggle" type="button" title="Alternar tema claro / escuro" aria-label="Alternar tema claro / escuro" button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,summary:focus-visible{outline:2px solid var(--mint);outline-offset:2px}></button>
 
 <!-- ============================================================= -->
 <!-- ==========================  QUIOSQUE  ======================== -->
@@ -851,8 +851,7 @@
     <button class="btn block" id="done-continue" type="button">Fazer outro movimento</button>
   </div>
 
-  <footer>CTE - Centro Tecnológico Especializado · AgEÍlhavo</footer>
-</div>
+<footer>CTE - Centro Tecnológico Especializado · AgEÍlhavo · <a href="privacidade.html" style="color:inherit">Privacidade e cookies</a> · <a href="termos.html" style="color:inherit">Condições</a></footer></div>
 
 <div id="global-loading" class="global-loading hidden" aria-hidden="true">
   <div class="global-loading-spinner"></div>
@@ -1736,7 +1735,7 @@
         <textarea id="bug-msg" rows="6" maxlength="2000" placeholder="Ex.: ao clicar em «Enviar», apareceu uma mensagem de erro e o movimento não ficou registado."></textarea>
         <label for="bug-contacto">Contacto (opcional)</label>
         <input type="text" id="bug-contacto" maxlength="150" autocomplete="off" placeholder="Nome ou email, se quiseres que te respondamos">
-        <p class="cm-hint" id="bug-contexto-hint">São registados automaticamente o ecrã, o endereço, o browser e o tamanho da janela. Não são enviados PINs nem passwords.</p>
+        <p class="cm-hint" id="bug-contexto-hint">São registados automaticamente o ecrã, o endereço, o browser e o tamanho da janela. Não são enviados PINs nem passwords. <a href="privacidade.html" target="_blank" rel="noopener">Privacidade</a></p>
         <div class="error" id="bug-error"></div>
         <div class="bug-actions">
           <button class="btn secondary" id="bug-cancel" type="button">Cancelar</button>
