@@ -8,7 +8,7 @@
  * Ao publicar uma alteração aos ficheiros em site/, subir CACHE_VERSAO (ex.: v1 -> v2).
  * Sem isso, o browser pode continuar a servir a versão anterior da cache.
  */
-const CACHE_VERSAO = 'cte-inventario-v18';
+const CACHE_VERSAO = 'cte-inventario-v19';
 const CACHE = CACHE_VERSAO;
 const PRECACHE = [
   './',
@@ -25,6 +25,8 @@ const PRECACHE = [
   './favicon.ico',
   './favicon-32.png',
   './favicon-16.png'
+  './privacidade.html',
+  './termos.html'
 ];
 const TEMPO_REDE_MS = 3500;
 
