@@ -1,0 +1,163 @@
+/* ===== Redesign "Deskboard": barra lateral azul-escura, conteúdo claro, cartões brancos, acento índigo ===== */
+:root{
+  --bg:#F3F4F9; --surface:#FFFFFF; --surface-2:#F6F7FC; --surface-hover:#ECEEF8;
+  --border:#E8EAF3; --border-strong:#D2D6E6;
+  --ink:#1B2236; --ink-soft:#4A5272; --ink-faint:#6B7391;
+  --mint:#4F5BD5; --mint-dim:#E7E9FB; --mint-ink:#FFFFFF;
+  --amber:#E8A838; --amber-dim:#FDF1D6;
+  --danger:#D3405F; --danger-dim:#FCE6EC; --danger-ink:#FFFFFF;
+  --cnt:#FCE0EA; --cnt-ink:#B8264F;
+  --ok:#1E9E7A; --ok-dim:#DDF4EC;
+  --nav:#1B2236; --nav-ink:#E4E8F6; --nav-soft:#9AA3C4;
+  --shadow:0 2px 12px rgba(27,34,54,.06);
+  --overlay:rgba(243,244,249,.7);
+}
+:root[data-theme="dark"]{
+  --bg:#0F1424; --surface:#171E35; --surface-2:#1E2745; --surface-hover:#27325A;
+  --border:#263058; --border-strong:#37437A;
+  --ink:#E9EDFA; --ink-soft:#B4BDDC; --ink-faint:#8D98C2;
+  --mint:#8C97FF; --mint-dim:#262F5E; --mint-ink:#0C1030;
+  --amber:#E8B04A; --amber-dim:#3A3115;
+  --danger:#FF8FA6; --danger-dim:#44202B; --danger-ink:#2B0B14;
+  --cnt:#4A1F34; --cnt-ink:#FFA9C2;
+  --ok:#5ED4B0; --ok-dim:#143A30;
+  --nav:#0A0F1E; --nav-ink:#E4E8F6; --nav-soft:#8D98C2;
+  --shadow:0 4px 18px rgba(0,0,0,.4);
+  --overlay:rgba(15,20,36,.65);
+}
+button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,summary:focus-visible{outline:2px solid var(--mint);outline-offset:2px}
+
+body{font-family:"Outfit",-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif}
+
+/* ---- tipografia: sem mono nem maiúsculas ---- */
+h3{font-family:inherit; text-transform:none; letter-spacing:0; font-size:14px; font-weight:600; color:var(--ink-soft)}
+th{font-family:inherit; text-transform:none; letter-spacing:0; font-size:12.5px; font-weight:500; color:var(--ink-faint); background:transparent}
+.badge,.pin-pill,.hz-bloco b,.row-detail dt,footer{font-family:inherit}
+.row-detail dt{text-transform:none; letter-spacing:0; font-size:12px; font-weight:500}
+footer{text-transform:none; letter-spacing:0; font-size:12px}
+.tag{background:var(--mint-dim); color:var(--mint); border:0; font-weight:600; font-size:12px}
+.card > h2,.card h2{font-size:18px; font-weight:600}
+
+/* ---- cartões ---- */
+.card{border-radius:14px; border:1px solid var(--border); box-shadow:var(--shadow)}
+.item-card,.cab-block,.hold-card,.home-tile,.em-fixed,.cm-dest,.cm-signature,.loan-form{border-radius:12px}
+.item-card,.cab-block{background:var(--surface-2); border-color:var(--border)}
+
+/* ---- campos e botões ---- */
+input,select,textarea{background:var(--surface); border:1px solid var(--border-strong); border-radius:8px}
+input:focus,select:focus,textarea:focus{border-color:var(--mint); box-shadow:0 0 0 3px var(--mint-dim)}
+.btn{border-radius:8px; font-weight:600; box-shadow:none}
+.btn.secondary{background:var(--surface); color:var(--ink-soft); border-color:var(--border-strong)}
+.btn.secondary:hover:not(:disabled){border-color:var(--mint); color:var(--mint); filter:none}
+.btn.danger{background:var(--surface); color:var(--danger); border-color:var(--danger)}
+.btn.amber{background:var(--amber); border-color:var(--amber); color:#2A1C05}
+.act{border-radius:8px}
+
+/* ---- estados em "pílula" ---- */
+.badge{border-radius:99px; padding:3px 10px; font-weight:600; font-size:11.5px; text-transform:none; letter-spacing:0}
+.badge.cat{background:var(--ok-dim); color:var(--ok)}
+.badge.low{background:var(--danger-dim); color:var(--danger)}
+.badge.off{background:var(--surface-2); color:var(--ink-faint)}
+.cab-badge{border-radius:99px}
+.pin-pill{border-radius:8px; letter-spacing:.12em}
+
+/* ---- tabelas: limpas, sem zebra ---- */
+.table-wrap{border:0; border-radius:0; background:transparent}
+.table-wrap thead th{background:transparent; border-bottom:1px solid var(--border); color:var(--ink-faint); font-weight:500; padding:10px}
+.table-wrap td{border-bottom:1px solid var(--border); padding:12px 10px}
+.table-wrap tbody tr:nth-child(even) td{background:transparent}
+.table-wrap tbody tr:hover td{background:var(--surface-2)}
+.table-wrap tbody tr.low td{background:color-mix(in srgb, var(--danger) 6%, var(--surface))}
+.table-wrap tbody tr.new-user td{background:color-mix(in srgb, var(--mint) 7%, var(--surface))}
+.table-wrap tbody tr.mob-sala-row td{background:var(--mint-dim); color:var(--mint)}
+.act-cell .act{background:var(--surface-2); border-color:transparent}
+.act.primary{background:var(--mint-dim); color:var(--mint); border-color:transparent}
+.act.danger{background:var(--danger-dim); color:var(--danger); border-color:transparent}
+
+/* ---- barra lateral: sempre azul-escura ---- */
+.sidenav{
+  background:var(--nav); border-right:0; padding:20px 14px;
+  --ink:var(--nav-ink); --ink-soft:var(--nav-soft); --ink-faint:var(--nav-soft);
+  --surface-hover:rgba(255,255,255,.07); --surface-2:rgba(255,255,255,.08); --border:rgba(255,255,255,.1); --border-strong:rgba(255,255,255,.2);
+}
+.brand{color:#fff; font-size:19px; font-weight:700; letter-spacing:.01em}
+.icon-btn{background:rgba(255,255,255,.08); border-color:rgba(255,255,255,.12); color:#fff}
+.nav-group{font-size:11.5px; letter-spacing:.04em; text-transform:uppercase; color:var(--nav-soft); margin:20px 12px 6px}
+.tab-btn,.nav-btn,.theme-toggle.in-menu{color:var(--nav-ink); border-radius:10px; font-weight:500}
+.tab-btn:hover,.nav-btn:hover,.theme-toggle.in-menu:hover{background:rgba(255,255,255,.07)}
+.tab-btn.active{background:rgba(255,255,255,.16); color:#fff; font-weight:600}
+.theme-toggle.in-menu .sw{background:rgba(255,255,255,.25)}
+:root[data-theme="dark"] .theme-toggle.in-menu .sw{background:var(--mint)}
+.cnt,.tab-btn.active .cnt{background:#E23D7B; color:#fff}
+:root[data-theme="dark"] .tab-btn.active .cnt{background:#E23D7B; color:#fff}
+.nav-foot{border-top:1px solid rgba(255,255,255,.12)}
+.sidenav::-webkit-scrollbar{width:6px}
+.sidenav::-webkit-scrollbar-thumb{background:rgba(255,255,255,.18); border-radius:6px}
+@media (max-width:760px){
+  .sidenav{box-shadow:0 -6px 20px rgba(0,0,0,.25)}
+}
+
+/* ---- barra de topo branca com pesquisa ---- */
+.topbar{
+  background:var(--surface); border-bottom:1px solid var(--border);
+  margin:-22px calc(-1 * clamp(14px,2.5vw,40px)) 24px;
+  padding:16px clamp(14px,2.5vw,40px);
+}
+.topbar h1{font-size:22px; font-weight:600}
+.goto input{background:var(--surface-2); border:1px solid var(--border); border-radius:10px; padding:10px 14px}
+.goto-results{border-radius:12px}
+
+/* ---- submenus e separadores em pílula ---- */
+.submenu,.em-tabs,.hist-tabs{background:var(--surface-2); border-radius:12px}
+.submenu-btn.active,.em-tab.active,.hist-tab.active{background:var(--surface); color:var(--mint); box-shadow:0 1px 4px rgba(27,34,54,.1)}
+
+/* ---- Início: cartões de indicadores ---- */
+.home-grid{grid-template-columns:repeat(auto-fit,minmax(220px,1fr)); gap:16px}
+.home-tile{
+  --tile:var(--mint);
+  position:relative; display:flex; flex-direction:column; gap:2px;
+  padding:20px 20px 18px 30px; background:var(--surface); border:0; box-shadow:var(--shadow);
+}
+.home-tile::before{content:""; position:absolute; left:16px; top:20px; bottom:20px; width:4px; border-radius:4px; background:var(--tile)}
+.home-tile::after{
+  content:""; position:absolute; right:16px; top:16px; width:36px; height:36px; border-radius:10px;
+  background:radial-gradient(circle,var(--tile) 0 5px,transparent 6px), color-mix(in srgb,var(--tile) 14%,transparent);
+}
+.home-tile:nth-child(4n+2){--tile:#2BB5A0}
+.home-tile:nth-child(4n+3){--tile:#7A5AE0}
+.home-tile:nth-child(4n+4){--tile:#3B8BEB}
+.home-tile:hover{border:0; box-shadow:0 4px 18px rgba(79,91,213,.18)}
+.home-tile b{order:1; font-size:14.5px; font-weight:500; color:var(--ink-soft); margin:0}
+.home-tile .n{order:2; font-size:30px; font-weight:600; color:var(--ink); margin:2px 0}
+.home-tile small{order:3; font-size:12.5px; color:var(--ink-faint)}
+.home-tile.warn{--tile:var(--danger)}
+.home-tile.warn .n{color:var(--danger)}
+.home-row{border-bottom:1px solid var(--border)}
+.home-row em{color:var(--danger)}
+
+/* ---- gráficos ---- */
+.vbar .fill,.hrow .hfill{background:var(--mint)}
+.hrow .htrack{background:var(--mint-dim)}
+
+/* ---- quiosque e ecrãs de acesso ---- */
+.stage{padding-top:64px}
+.pin-dots span.filled{box-shadow:0 0 0 3px var(--mint-dim)}
+.hold-card{background:var(--amber-dim); border-color:transparent}
+.notice{border-radius:10px}
+.toast{background:var(--nav); color:#fff; border:0; border-radius:10px; box-shadow:var(--shadow)}
+.theme-toggle{background:var(--surface); box-shadow:var(--shadow)}
+
+/* ---- janelas ---- */
+.em-modal-card{border-radius:16px; border:0}
+.em-modal-head{border-bottom:1px solid var(--border)}
+#bug-fab{background:var(--surface); box-shadow:var(--shadow)}
+
+/* ---- tema escuro: faixa branca de pré-visualização de e-mail continua branca (é o e-mail real) ---- */
+
+/* ---- ecrãs de acesso e quiosque: sem caixa à volta, conteúdo direto no fundo ---- */
+#kiosk-root > .card,
+#scr-admin-setup, #scr-admin-login, #scr-prof-login{
+  background:transparent; border:0; box-shadow:none; border-radius:0;
+}
+#kiosk-root > .card{padding-left:4px; padding-right:4px}
+.spinner,.global-loading-spinner{border-color:var(--border-strong); border-top-color:var(--mint)}

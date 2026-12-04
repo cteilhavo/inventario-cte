@@ -1353,7 +1353,7 @@ function emIntroFallbackHtml_(){
   return '<p style="margin:0 0 14px 0">Olá, <b>Nome do destinatário</b>!</p>' +
     '<p style="margin:0 0 14px 0">Foi criado o teu acesso ao <b>Inventário CTE (Centro Tecnológico Especializado · AgEÍlhavo)</b>.</p>' +
     '<p style="margin:0 0 6px 0">O teu PIN pessoal é:</p>' +
-    '<p style="margin:0 0 6px 0;font-size:36px;line-height:1.2;font-weight:bold;letter-spacing:8px;font-family:Consolas,monospace;color:#1F3A93">4827</p>' +
+    '<p style="margin:0 0 6px 0;font-size:36px;line-height:1.2;font-weight:bold;letter-spacing:8px;font-family:Consolas,monospace;color:#4F5BD5">4827</p>' +
     '<p style="margin:0 0 18px 0;color:#6B7280">O PIN é pessoal — não o partilhes com ninguém.</p>';
 }
 function emSignatureFallbackHtml_(){
@@ -4022,7 +4022,7 @@ PdfDoc_.prototype.build = function(title){
   return out;
 };
 
-var PDF_C = { accent: '#1F3A93', ink: '#1D2433', soft: '#5E6574', line: '#DADFEA', zebra: '#F3F5FB', head: '#1F3A93', danger: '#B3341E', ok: '#0B6B4F', warn: '#9A5B00' };
+var PDF_C = { accent: '#4F5BD5', ink: '#1D2433', soft: '#5E6574', line: '#DADFEA', zebra: '#F3F5FB', head: '#4F5BD5', danger: '#B3341E', ok: '#0B6B4F', warn: '#9A5B00' };
 function pdfDate_(iso){
   var d = new Date(iso); if (isNaN(d.getTime())) return '—';
   var p = function(x){ return (x < 10 ? '0' : '') + x; };
@@ -4030,7 +4030,7 @@ function pdfDate_(iso){
 }
 function pdfQty_(n, u){ return (Math.round((Number(n) || 0) * 100) / 100).toString().replace('.', ',') + ' ' + (u === 'ml' ? 'ml' : u === 'g' ? 'g' : 'un'); }
 function pdfTipo_(t){ return t === 'consumo' ? 'Consumo' : t === 'levantamento' ? 'Requisição' : t === 'reposicao' ? 'Reposição' : 'Devolução'; }
-function pdfTipoCor_(t){ return t === 'consumo' ? '#9A5B00' : t === 'levantamento' ? '#1F3A93' : t === 'reposicao' ? '#0B6B4F' : '#434B5E'; }
+function pdfTipoCor_(t){ return t === 'consumo' ? '#9A5B00' : t === 'levantamento' ? '#4F5BD5' : t === 'reposicao' ? '#0B6B4F' : '#434B5E'; }
 function pdfHora_(iso){ var d = new Date(iso); if (isNaN(d.getTime())) return ''; var q = function(x){ return (x < 10 ? '0' : '') + x; }; return q(d.getHours()) + ':' + q(d.getMinutes()); }
 function pdfOrigem_(o){ return o === 'admin' ? 'feita pelo administrador' : 'normal'; }
 function pdfPerfil_(r){
@@ -4101,7 +4101,7 @@ function buildHistoryPdf_(recs, meta){
     y += fl.length * 11 + 8;
     var cnt = function(t){ return recs.filter(function(r){ return r.tipo === t; }).length; };
     var dmg = recs.filter(function(r){ return r.estado === 'danificado'; }).length;
-    var boxes = [['Total', recs.length, PDF_C.accent], ['Consumos', cnt('consumo'), '#9A5B00'], ['Requisições', cnt('levantamento'), '#1F3A93'], ['Devoluções', cnt('devolucao'), '#434B5E'], ['Reposições', cnt('reposicao'), '#0B6B4F'], ['Danificados', dmg, dmg ? PDF_C.danger : '#434B5E']];
+    var boxes = [['Total', recs.length, PDF_C.accent], ['Consumos', cnt('consumo'), '#9A5B00'], ['Requisições', cnt('levantamento'), '#4F5BD5'], ['Devoluções', cnt('devolucao'), '#434B5E'], ['Reposições', cnt('reposicao'), '#0B6B4F'], ['Danificados', dmg, dmg ? PDF_C.danger : '#434B5E']];
     var gap = 8, bw = (CW - gap * 5) / 6;
     boxes.forEach(function(b, i){
       var bx = M + i * (bw + gap);
