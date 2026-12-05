@@ -27,7 +27,8 @@ const PRECACHE = [
   './favicon-16.png',
   './redesign.css',
   './privacidade.html',
-  './termos.html'
+  './termos.html',
+  './icons.js'
 ];
 const TEMPO_REDE_MS = 3500;
 
