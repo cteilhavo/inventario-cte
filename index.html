@@ -681,8 +681,8 @@
   .hz-dias-dest input{width:auto}
 
   /* logótipo do agrupamento: discreto, em placa branca (legível no tema escuro) */
-  .logo-agei{display:block;height:44px;width:auto;margin:0 auto 14px;padding:4px 10px;background:#fff;border-radius:10px;box-shadow:var(--shadow)}
-  .logo-agei.in-card{height:38px;margin:0 0 12px;padding:3px 8px;box-shadow:none;border:1px solid var(--border)}
+  .logo-agei{display:block;height:60px;width:auto;margin:18px auto 6px;padding:4px 10px;background:#fff;border-radius:10px;box-shadow:var(--shadow)}
+  .logo-agei.in-card{height:52px;margin:18px auto 0;padding:3px 8px;box-shadow:none;border:1px solid var(--border)}
 </style>
 <link rel="stylesheet" href="redesign.css">
 </head>
@@ -694,7 +694,6 @@
 <!-- ==========================  QUIOSQUE  ======================== -->
 <!-- ============================================================= -->
 <div id="kiosk-root" class="stage">
-  <img class="logo-agei" src="logo-agei.png" alt="Agrupamento de Escolas de Ílhavo" width="95" height="44">
 
   <div id="scr-loading" class="card center">
     <div class="spinner"></div>
@@ -857,6 +856,7 @@
     <button class="btn block" id="done-continue" type="button">Fazer outro movimento</button>
   </div>
 
+<img class="logo-agei" src="logo-agei.png" alt="Agrupamento de Escolas de Ílhavo" width="130" height="60">
 <footer>CTE - Centro Tecnológico Especializado · AgEÍlhavo · <a href="privacidade.html" style="color:inherit">Privacidade e cookies</a> · <a href="termos.html" style="color:inherit">Condições</a></footer></div>
 
 <div id="global-loading" class="global-loading hidden" aria-hidden="true">
@@ -869,7 +869,6 @@
 <div id="prof-root" class="stage hidden">
 
   <div id="scr-prof-login" class="card">
-    <img class="logo-agei in-card" src="logo-agei.png" alt="Agrupamento de Escolas de Ílhavo" width="83" height="44">
     <span class="tag">área do professor</span>
     <h1 class="small">Entrar com o teu PIN</h1>
     <p class="muted">Usa o mesmo PIN pessoal do quiosque. Esta área é só para professores.</p>
@@ -877,6 +876,7 @@
     <input type="password" id="prof-pin" inputmode="numeric" pattern="[0-9]*" autocomplete="off" maxlength="8" aria-label="PIN pessoal" aria-describedby="prof-login-error">
     <button class="btn block" id="prof-login-submit" type="button">Entrar</button>
     <div class="error center" id="prof-login-error" role="alert"></div>
+    <img class="logo-agei in-card" src="logo-agei.png" alt="Agrupamento de Escolas de Ílhavo" width="113" height="60">
   </div>
 
   <div id="scr-prof-dash" class="hidden shell">
@@ -1026,7 +1026,6 @@
 <div id="admin-root" class="stage hidden">
 
   <div id="scr-admin-setup" class="card hidden">
-    <img class="logo-agei in-card" src="logo-agei.png" alt="Agrupamento de Escolas de Ílhavo" width="83" height="44">
     <span class="tag">primeira configuração</span>
     <h1 class="small">Definir password de administrador</h1>
     <p class="muted">Ainda não existe password. Define uma agora — só é pedida uma vez por dispositivo/sessão.</p>
@@ -1036,16 +1035,17 @@
     <input type="password" id="setup-pw2" autocomplete="new-password">
     <button class="btn block" id="setup-submit" type="button">Definir e entrar</button>
     <div class="error center" id="setup-error"></div>
+    <img class="logo-agei in-card" src="logo-agei.png" alt="Agrupamento de Escolas de Ílhavo" width="113" height="60">
   </div>
 
   <div id="scr-admin-login" class="card hidden">
-    <img class="logo-agei in-card" src="logo-agei.png" alt="Agrupamento de Escolas de Ílhavo" width="83" height="44">
     <span class="tag">administração</span>
     <h1 class="small">Entrar como administrador</h1>
     <label for="login-pw">Password</label>
     <input type="password" id="login-pw" autocomplete="current-password">
     <button class="btn block" id="login-submit" type="button">Entrar</button>
     <div class="error center" id="login-error"></div>
+    <img class="logo-agei in-card" src="logo-agei.png" alt="Agrupamento de Escolas de Ílhavo" width="113" height="60">
   </div>
 
   <div id="scr-admin-dash" class="hidden shell">
