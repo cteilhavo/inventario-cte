@@ -44,7 +44,7 @@
 <link rel="preconnect" href="https://script.googleusercontent.com" crossorigin>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
   :root{
     --bg:#F4F4F1; --surface:#FFFFFF; --surface-2:#F0F0EC; --surface-hover:#E8E8E2;
@@ -679,6 +679,10 @@
   .hz-dias-dest{display:flex; flex-wrap:wrap; gap:6px 16px; margin:4px 0 8px}
   .hz-dias-dest label{display:flex; align-items:center; gap:6px; margin:0; font-weight:400; text-transform:none; font-size:13px; color:var(--ink)}
   .hz-dias-dest input{width:auto}
+
+  /* logótipo do agrupamento: discreto, em placa branca (legível no tema escuro) */
+  .logo-agei{display:block;height:44px;width:auto;margin:0 auto 14px;padding:4px 10px;background:#fff;border-radius:10px;box-shadow:var(--shadow)}
+  .logo-agei.in-card{height:38px;margin:0 0 12px;padding:3px 8px;box-shadow:none;border:1px solid var(--border)}
 </style>
 <link rel="stylesheet" href="redesign.css">
 </head>
@@ -690,6 +694,7 @@
 <!-- ==========================  QUIOSQUE  ======================== -->
 <!-- ============================================================= -->
 <div id="kiosk-root" class="stage">
+  <img class="logo-agei" src="logo-agei.png" alt="Agrupamento de Escolas de Ílhavo" width="95" height="44">
 
   <div id="scr-loading" class="card center">
     <div class="spinner"></div>
@@ -864,6 +869,7 @@
 <div id="prof-root" class="stage hidden">
 
   <div id="scr-prof-login" class="card">
+    <img class="logo-agei in-card" src="logo-agei.png" alt="Agrupamento de Escolas de Ílhavo" width="83" height="44">
     <span class="tag">área do professor</span>
     <h1 class="small">Entrar com o teu PIN</h1>
     <p class="muted">Usa o mesmo PIN pessoal do quiosque. Esta área é só para professores.</p>
@@ -1020,6 +1026,7 @@
 <div id="admin-root" class="stage hidden">
 
   <div id="scr-admin-setup" class="card hidden">
+    <img class="logo-agei in-card" src="logo-agei.png" alt="Agrupamento de Escolas de Ílhavo" width="83" height="44">
     <span class="tag">primeira configuração</span>
     <h1 class="small">Definir password de administrador</h1>
     <p class="muted">Ainda não existe password. Define uma agora — só é pedida uma vez por dispositivo/sessão.</p>
@@ -1032,6 +1039,7 @@
   </div>
 
   <div id="scr-admin-login" class="card hidden">
+    <img class="logo-agei in-card" src="logo-agei.png" alt="Agrupamento de Escolas de Ílhavo" width="83" height="44">
     <span class="tag">administração</span>
     <h1 class="small">Entrar como administrador</h1>
     <label for="login-pw">Password</label>
