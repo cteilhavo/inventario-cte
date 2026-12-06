@@ -2,6 +2,8 @@
 (function(){
 
 /* ---- parâmetros do URL (substituem a injeção do HtmlService) ---- */
+// O gerador de QR só é preciso na administração: os telemóveis dos alunos não o descarregam.
+if (new URLSearchParams(location.search).get('admin') === '1'){ var _q = document.createElement('script'); _q.src = 'qrlib.js'; document.head.appendChild(_q); }
 var _QS = (function(){ try { return new URLSearchParams(window.location.search); } catch (e) { return { get: function(){ return null; } }; } })();
 window.__CABINET_ID__ = _QS.get('cab') || '';
 window.__IS_ADMIN__ = _QS.get('admin') === '1';
@@ -982,10 +984,23 @@ function novoPedidoId_(){
   return h.slice(0,8) + '-' + h.slice(8,12) + '-' + h.slice(12,16) + '-' + h.slice(16,20) + '-' + h.slice(20);
 }
 
+// Se o servidor estiver ocupado (muitos alunos ao mesmo tempo), repete sozinho com o MESMO pedidoId (não duplica).
+function kioskEnviar_(metodo, args, ok){
+  var pid = novoPedidoId_();
+  function tentar(n){
+    return gsRun(metodo, args.concat([pid])).then(function(res){
+      if (res && res.error === 'ocupado' && n < 3){
+        return new Promise(function(r){ setTimeout(r, 1000 + Math.random() * 1000); }).then(function(){ return tentar(n + 1); });
+      }
+      return res;
+    });
+  }
+  return tentar(0);
+}
 function doAction(fnName, itemId, qty, successMsg, unidade){
   if (kioskState.busy) return;
   kioskState.busy = true;
-  gsRun(KIOSK_METODOS[fnName] || fnName, kioskState.token, itemId, qty, novoPedidoId_()).then(function(res){
+  kioskEnviar_(KIOSK_METODOS[fnName] || fnName, [kioskState.token, itemId, qty]).then(function(res){
     if (res.ok) applyKioskOptimistic_(fnName, itemId, qty);
     handleActionResult(res, successMsg, unidade);
   }).catch(function(){ toast('Erro de ligação. Tenta outra vez.'); })
@@ -995,7 +1010,7 @@ function doAction(fnName, itemId, qty, successMsg, unidade){
 function doActionWithFlag(fnName, itemId, qty, flag, successMsg, detalhes){
   if (kioskState.busy) return;
   kioskState.busy = true;
-  gsRun(KIOSK_METODOS[fnName] || fnName, kioskState.token, itemId, qty, flag, detalhes || null, novoPedidoId_()).then(function(res){
+  kioskEnviar_(KIOSK_METODOS[fnName] || fnName, [kioskState.token, itemId, qty, flag, detalhes || null]).then(function(res){
     if (res.ok) applyKioskOptimistic_(fnName, itemId, qty);
     handleActionResult(res, successMsg);
   }).catch(function(){ toast('Erro de ligação. Tenta outra vez.'); })
@@ -1152,6 +1167,16 @@ function enterDashboard(){
   initNav_();
   loadAutomation_();
   refreshDashboard();
+  setTimeout(prefetchAdmin_, 2500);
+}
+var _prefetchAdminAt = 0;
+// Carrega em segundo plano (escalonado) o que as Definições vão precisar.
+function prefetchAdmin_(){
+  if (!adminState.token) return;
+  _prefetchAdminAt = Date.now();
+  [loadNotifySettings_, renderNotifyLog_, loadHorarios_, loadCalendario_, loadResumos_, loadArquivo_].forEach(function(f, i){
+    setTimeout(function(){ if (adminState.token) f(); }, i * 700);
+  });
 }
 
 /* ==================== MODELOS DE EMAIL DO PIN (admin) ==================== */
@@ -1808,7 +1833,7 @@ var TAB_RENDER = {
   mob: function(){ renderMobTab_(); },
   pcs: function(){ renderPcsTab(dashCache); },
   charts: function(){ renderChartsTab(); },
-  settings: function(){ initEmailModelos_(); loadNotifySettings_(); renderNotifyLog_(); loadResumos_(); loadArquivo_(); loadHorarios_(); loadCalendario_(); },
+  settings: function(){ initEmailModelos_(); if (Date.now() - _prefetchAdminAt < 90000) return; loadNotifySettings_(); renderNotifyLog_(); loadResumos_(); loadArquivo_(); loadHorarios_(); loadCalendario_(); },
   comunicados: function(){ initComunicados_(); }
 };
 var _dirty = {};
@@ -4355,6 +4380,7 @@ document.getElementById('prof-link-copy').addEventListener('click', function(){
    ============================================================ */
 var profState = { token: '', data: null, busy: false };
 var profIdleTimer = null;
+var profHistPre_ = false;
 function profResetIdle_(){ clearTimeout(profIdleTimer); if (profState.token) profIdleTimer = setTimeout(profLogout_, 20 * 60 * 1000); }
 ['click', 'touchstart', 'keydown'].forEach(function(evt){ document.addEventListener(evt, function(){ if (profState.token) profResetIdle_(); }); });
 
@@ -4366,7 +4392,7 @@ function bootProf_(){
 }
 function profLogout_(){
   var t = profState.token;
-  profState.token = ''; profState.data = null; clearTimeout(profIdleTimer);
+  profState.token = ''; profState.data = null; clearTimeout(profIdleTimer); profHistPre_ = false;
   if (t) gsRunQ('api_profLogout', t).catch(function(){});
   document.getElementById('scr-prof-dash').classList.add('hidden');
   document.getElementById('scr-prof-login').classList.remove('hidden');
@@ -4429,6 +4455,7 @@ function loadProf_(){
     profState.data = d;
     document.getElementById('prof-user').textContent = 'Olá, ' + d.user.nome;
     renderProfHome_(); renderProfInv_(); renderProfRes_(); renderProfMine_(); renderProfDmg_(); renderProfFb_();
+    if (!profHistPre_){ profHistPre_ = true; setTimeout(function(){ if (profState.token) loadProfHist_(); }, 1500); }
   }).catch(function(){ toast('Erro de ligação.'); });
 }
 
@@ -6853,6 +6880,17 @@ hzEl_('cal-add').addEventListener('click', function(){
 /* ============================================================
    ARRANQUE — só agora, com tudo já definido acima
    ============================================================ */
+// Telemóveis dos alunos: UMA chamada leve ao abrir (e ao voltar ao separador), sem temporizadores nem gasto de bateria.
+function iniciarAquecimento_(){
+  var ultimo = 0;
+  function aquecer(){
+    if (document.hidden || Date.now() - ultimo < 120000) return;
+    ultimo = Date.now();
+    gsRunQ('api_aquecer').catch(function(){});
+  }
+  aquecer();
+  document.addEventListener('visibilitychange', aquecer);
+}
 var ICON_SUN = '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>';
 var ICON_MOON = '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 13a9 9 0 11-10-10 7 7 0 0010 10z"/></svg>';
 function currentTheme(){ return document.documentElement.getAttribute('data-theme') === 'dark' ? 'dark' : 'light'; }
@@ -6884,6 +6922,7 @@ if (window.__IS_ADMIN__){
 } else {
   bootKiosk();
 }
+if (!window.__IS_ADMIN__ && !window.__IS_PROF__) iniciarAquecimento_();
 
 
 /* ============================================================

@@ -679,10 +679,6 @@
   .hz-dias-dest{display:flex; flex-wrap:wrap; gap:6px 16px; margin:4px 0 8px}
   .hz-dias-dest label{display:flex; align-items:center; gap:6px; margin:0; font-weight:400; text-transform:none; font-size:13px; color:var(--ink)}
   .hz-dias-dest input{width:auto}
-
-  /* logótipo do agrupamento: discreto, em placa branca (legível no tema escuro) */
-  .logo-agei{display:block;height:60px;width:auto;margin:18px auto 6px;padding:4px 10px;background:#fff;border-radius:10px;box-shadow:var(--shadow)}
-  .logo-agei.in-card{height:52px;margin:18px auto 0;padding:3px 8px;box-shadow:none;border:1px solid var(--border)}
 </style>
 <link rel="stylesheet" href="redesign.css">
 </head>
@@ -856,7 +852,6 @@
     <button class="btn block" id="done-continue" type="button">Fazer outro movimento</button>
   </div>
 
-<img class="logo-agei" src="logo-agei.png" alt="Agrupamento de Escolas de Ílhavo" width="130" height="60">
 <footer>CTE - Centro Tecnológico Especializado · AgEÍlhavo · <a href="privacidade.html" style="color:inherit">Privacidade e cookies</a> · <a href="termos.html" style="color:inherit">Condições</a></footer></div>
 
 <div id="global-loading" class="global-loading hidden" aria-hidden="true">
@@ -876,7 +871,6 @@
     <input type="password" id="prof-pin" inputmode="numeric" pattern="[0-9]*" autocomplete="off" maxlength="8" aria-label="PIN pessoal" aria-describedby="prof-login-error">
     <button class="btn block" id="prof-login-submit" type="button">Entrar</button>
     <div class="error center" id="prof-login-error" role="alert"></div>
-    <img class="logo-agei in-card" src="logo-agei.png" alt="Agrupamento de Escolas de Ílhavo" width="113" height="60">
   </div>
 
   <div id="scr-prof-dash" class="hidden shell">
@@ -1035,7 +1029,6 @@
     <input type="password" id="setup-pw2" autocomplete="new-password">
     <button class="btn block" id="setup-submit" type="button">Definir e entrar</button>
     <div class="error center" id="setup-error"></div>
-    <img class="logo-agei in-card" src="logo-agei.png" alt="Agrupamento de Escolas de Ílhavo" width="113" height="60">
   </div>
 
   <div id="scr-admin-login" class="card hidden">
@@ -1045,7 +1038,6 @@
     <input type="password" id="login-pw" autocomplete="current-password">
     <button class="btn block" id="login-submit" type="button">Entrar</button>
     <div class="error center" id="login-error"></div>
-    <img class="logo-agei in-card" src="logo-agei.png" alt="Agrupamento de Escolas de Ílhavo" width="113" height="60">
   </div>
 
   <div id="scr-admin-dash" class="hidden shell">
@@ -1806,7 +1798,6 @@
 <!-- Área usada só na impressão das etiquetas dos computadores -->
 <div id="print-area" aria-hidden="true"></div>
 
-<script src="qrlib.js"></script>
 <script src="config.js"></script>
 <script src="icons.js"></script>
 <script src="app.js"></script>
