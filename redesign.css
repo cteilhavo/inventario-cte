@@ -27,7 +27,7 @@
 }
 button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,summary:focus-visible{outline:2px solid var(--mint);outline-offset:2px}
 
-body{font-family:"Outfit",-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif}
+body{font-family:"Inter",-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif; -webkit-font-smoothing:antialiased}
 
 /* ---- tipografia: sem mono nem maiúsculas ---- */
 h3{font-family:inherit; text-transform:none; letter-spacing:0; font-size:14px; font-weight:600; color:var(--ink-soft)}
@@ -161,3 +161,11 @@ input:focus,select:focus,textarea:focus{border-color:var(--mint); box-shadow:0 0
 }
 #kiosk-root > .card{padding-left:4px; padding-right:4px}
 .spinner,.global-loading-spinner{border-color:var(--border-strong); border-top-color:var(--mint)}
+
+/* sem balões; tudo na mesma fonte */
+.tag{display:none !important}
+h1,h2,.em-modal-head h3,.bug-success h3,
+.keypad button,.badge,.pin-pill,.hz-bloco b,
+.vbar .val,.hrow .hval,.row-detail dt,
+#sala-sessoes-titulo,.qr-box .link,footer{font-family:inherit}
+.keypad button,.pin-pill{font-variant-numeric:tabular-nums}
