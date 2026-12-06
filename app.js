@@ -52,7 +52,7 @@ var API_URL = String(window.API_URL || '').trim();
 var API_TIMEOUT_MS = 30000;
 // Tem de coincidir com CODE_REV no Code.gs. Serve só de diagnóstico: se o servidor
 // publicado (ou a página em cache) estiver noutra versão, a pré-visualização avisa.
-var CODE_REV_ESPERADA = '2026-11-27-a';
+var CODE_REV_ESPERADA = '2026-12-06-a';
 (function verificarConfiguracao(){
   if (/^https:\/\/.+/.test(API_URL)) return;
   window.addEventListener('load', function(){
@@ -468,13 +468,7 @@ document.getElementById('cab-off-picker').addEventListener('click', function(){
 function bootKiosk(){
   kioskState.returnOnly = false;
   if (kioskState.cabinetId){
-    // Confirma primeiro que a valência do QR está publicada.
-    show('scr-loading');
-    gsRun('api_getCabinetInfo', kioskState.cabinetId).then(function(info){
-      if (!info){ kioskState.cabLabel = null; showCabOff_(); return; }
-      kioskState.cabLabel = info.nome + ' — ' + info.sala;
-      goPin();
-    }).catch(function(){ goPin(); }); // sem rede segue o fluxo normal (o PIN acusa o erro de ligação)
+    goPin(); // goPin confirma a valência em segundo plano: o teclado aparece logo
   } else {
     gsRun('api_getCabinets').then(function(cabs){
       pickerCabs = cabs;
@@ -542,7 +536,7 @@ function submitPin(){
   document.getElementById('pin-error').textContent = '';
   if (pinBusy) return;
   setPinBusy_(true);
-  gsRun('api_kioskLogin', kioskState.pin, kioskState.cabinetId, dispositivoId_()).then(function(res){
+  gsRun('api_kioskLogin', kioskState.pin, kioskState.cabinetId, dispositivoId_(), kioskState.returnOnly).then(function(res){
     avisoAtraso_(res);
     if (res.locked || res.inativo || !res.ok) setPinBusy_(false); // (o bloqueio por tentativas volta a desativar o teclado)
     if (res.locked){
@@ -565,7 +559,7 @@ function submitPin(){
     }
     kioskState.token = res.token;
     kioskState.user = { nome: res.nome, role: res.role };
-    loadKioskData();
+    if (res.data && res.data.ok) applyKioskData_(res.data); else loadKioskData();
   }).catch(function(){ setPinBusy_(false); document.getElementById('pin-error').textContent = 'Erro de ligação. Tenta outra vez.'; });
 }
 
@@ -596,7 +590,9 @@ function startPinLock(seconds){
 
 function loadKioskData(){
   var metodo = kioskState.returnOnly ? 'api_kioskDevolucaoDados' : 'api_kioskData';
-  gsRun(metodo, kioskState.token).then(function(data){
+  gsRun(metodo, kioskState.token).then(applyKioskData_).catch(function(){ toast('Erro de ligação.'); setPinBusy_(false); resetDoneBtn_(); });
+}
+function applyKioskData_(data){
     resetDoneBtn_();
     if (!data.ok){
       if (data.error === 'armario_indisponivel'){ // a valência foi desativada durante a sessão
@@ -619,7 +615,26 @@ function loadKioskData(){
     if (kioskState.returnOnly) showKioskReturnOnly_(); else showChoice();
     show('scr-kiosk');
     resetAutoLogout();
-  }).catch(function(){ toast('Erro de ligação.'); setPinBusy_(false); resetDoneBtn_(); });
+}
+function refreshKioskBg_(){
+  var metodo = kioskState.returnOnly ? 'api_kioskDevolucaoDados' : 'api_kioskData';
+  gsRunQ(metodo, kioskState.token).then(function(data){
+    if (!data || !data.ok || !kioskState.token) return;
+    kioskData = data;
+    if (document.getElementById('scr-kiosk').classList.contains('hidden')) return;
+    if (kioskState.returnOnly){ renderReturnItems(); renderReturnedToday_(); }
+    else if (!document.getElementById('kiosk-choice').classList.contains('hidden')) renderKioskNotices_();
+  }).catch(function(){});
+}
+function continueKiosk_(){
+  clearTimeout(doAction._t);
+  resetDoneBtn_();
+  if (!kioskState.token) return;
+  if (!kioskData){ loadKioskData(); return; }
+  if (kioskState.returnOnly) showKioskReturnOnly_(); else showChoice();
+  show('scr-kiosk');
+  resetAutoLogout();
+  refreshKioskBg_();
 }
 function resetDoneBtn_(){
   var b = document.getElementById('done-continue');
@@ -1030,14 +1045,10 @@ function handleActionResult(res, successMsg, unidade){
   show('scr-done');
   playConfirmSound();
   clearTimeout(doAction._t);
-  doAction._t = setTimeout(function(){ loadKioskData(); }, 6000);
+  doAction._t = setTimeout(continueKiosk_, 6000);
 }
 
-document.getElementById('done-continue').addEventListener('click', function(){
-  clearTimeout(doAction._t);
-  this.disabled = true; this.textContent = 'A carregar…'; // sem ecrã de carregamento: o botão avisa
-  loadKioskData();
-});
+document.getElementById('done-continue').addEventListener('click', continueKiosk_);
 
 document.getElementById('kiosk-logout').addEventListener('click', logoutKiosk);
 function logoutKiosk(){

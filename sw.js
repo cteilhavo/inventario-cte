@@ -22,7 +22,6 @@ const PRECACHE = [
   './icon-512.png',
   './apple-touch-icon.png',
   './logo-cte.svg',
-  './logo-agei.png',
   './favicon.ico',
   './favicon-32.png',
   './favicon-16.png',
