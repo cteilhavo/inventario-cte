@@ -54,7 +54,7 @@ var API_URL = String(window.API_URL || '').trim();
 var API_TIMEOUT_MS = 30000;
 // Tem de coincidir com CODE_REV no Code.gs. Serve só de diagnóstico: se o servidor
 // publicado (ou a página em cache) estiver noutra versão, a pré-visualização avisa.
-var CODE_REV_ESPERADA = '2026-12-06-a';
+var CODE_REV_ESPERADA = '2026-12-08-a';
 (function verificarConfiguracao(){
   if (/^https:\/\/.+/.test(API_URL)) return;
   window.addEventListener('load', function(){
@@ -1830,7 +1830,6 @@ var TAB_RENDER = {
   fb: function(){ renderFbTab_(); },
   rsv: function(){ renderRsvTab_(); },
   hist: function(){ renderHistTab(); },
-  mob: function(){ renderMobTab_(); },
   pcs: function(){ renderPcsTab(dashCache); },
   charts: function(){ renderChartsTab(); },
   settings: function(){ initEmailModelos_(); if (Date.now() - _prefetchAdminAt < 90000) return; loadNotifySettings_(); renderNotifyLog_(); loadResumos_(); loadArquivo_(); loadHorarios_(); loadCalendario_(); },
@@ -1943,263 +1942,375 @@ function fillHistCabinetFilter(data){
 }
 
 function renderCabsTab(data){
-  var wrap = document.getElementById('cabs-list');
-  wrap.innerHTML = '';
-  var grids = {};
-  function makeSection_(s){
-    var sec = document.createElement('div'); sec.className = 'sala-sec'; sec.dataset.sala = fold(s.nome);
-    var cabsHere = data.cabinets.filter(function(c){ return c.salaId === s.id; });
-    var mobHere = (data.mobiliario || []).filter(function(m){ return m.salaId === s.id; });
+  if (!data) return;
+  invFillFilters_(data);
+  invFillAdd_(data);
+  renderMobTab_();
+  renderInvTable_(invFiltrar_(invRows_(data), invFiltros_()));
+  renderInvSalas_(data);
+}
+
+/* ============================================================
+   INVENTÁRIO: tabela única, salas e valências, adicionar,
+   adicionar em massa (escondido) e exportação PDF / CSV
+   ============================================================ */
+var INV = { limite: 100, pend: null };
+function invEl_(id){ return document.getElementById(id); }
+function invByNome_(a, b){ return fold(a.nome).localeCompare(fold(b.nome)); }
+function invSalas_(d){ return (d.salas || []).slice().sort(invByNome_); }
+function invSel_(el, opts, prev){
+  el.innerHTML = '';
+  opts.forEach(function(o){ var op = document.createElement('option'); op.value = o[0]; op.textContent = o[1]; el.appendChild(op); });
+  el.value = opts.some(function(o){ return o[0] === prev; }) ? prev : opts[0][0];
+}
+function invTipoLabel_(r){ return r.kind === 'mob' ? 'Mobiliário' : (r.cat === 'consumivel' ? 'Consumível' : 'Equipamento'); }
+
+function invRows_(d){
+  var cabs = {}, out = [];
+  d.cabinets.forEach(function(c){ cabs[c.id] = c; });
+  d.stock.forEach(function(it){
+    var c = cabs[it.armarioId]; if (!c) return;
+    out.push({ kind: 'item', salaId: c.salaId || '', sala: c.sala || '—', cabId: c.id, cab: c.nome, ativa: c.ativo !== false, it: it, nome: it.nome, cat: it.categoria, low: isLowStock_(it) });
+  });
+  (d.mobiliario || []).forEach(function(m){
+    out.push({ kind: 'mob', salaId: m.salaId || '', sala: m.sala || '—', cabId: '', cab: 'Mobiliário', ativa: true, m: m, nome: m.nome, cat: 'mobiliario', low: m.estado === 'mau' });
+  });
+  out.sort(function(a, b){
+    return fold(a.sala).localeCompare(fold(b.sala)) || (a.kind === b.kind ? 0 : (a.kind === 'item' ? -1 : 1)) ||
+      fold(a.cab).localeCompare(fold(b.cab)) || fold(a.nome).localeCompare(fold(b.nome));
+  });
+  return out;
+}
+function invFiltros_(){
+  return { q: fold(invEl_('inv-search').value).trim(), sala: invEl_('inv-sala').value, cab: invEl_('inv-cab').value, tipo: invEl_('inv-tipo').value, baixo: invEl_('inv-baixo').checked };
+}
+function invFiltrar_(rows, f){
+  return rows.filter(function(r){
+    if (f.sala && r.salaId !== f.sala) return false;
+    if (f.cab && r.cabId !== f.cab) return false;
+    if (f.tipo && r.cat !== f.tipo) return false;
+    if (f.baixo && !r.low) return false;
+    if (f.q && fold(r.nome + ' ' + r.cab + ' ' + r.sala).indexOf(f.q) === -1) return false;
+    return true;
+  });
+}
+function invFillFilters_(d){
+  var P = INV.pend || {}; INV.pend = null;
+  var ss = invEl_('inv-sala'), cs = invEl_('inv-cab');
+  invSel_(ss, [['', 'Todas as salas']].concat(invSalas_(d).map(function(s){ return [s.id, s.nome]; })), P.sala !== undefined ? P.sala : ss.value);
+  invSel_(cs, [['', 'Todas as valências']].concat(d.cabinets.filter(function(c){ return !ss.value || c.salaId === ss.value; }).sort(invByNome_).map(function(c){ return [c.id, c.nome]; })), P.cab !== undefined ? P.cab : cs.value);
+  if (P.tipo !== undefined) invEl_('inv-tipo').value = P.tipo;
+  if (P.q !== undefined) invEl_('inv-search').value = P.q;
+  if (P.baixo !== undefined) invEl_('inv-baixo').checked = !!P.baixo;
+}
+function invFillSalaCab_(salaId, cabId, d, cabFirst){
+  var ss = invEl_(salaId), cs = invEl_(cabId);
+  fillSalaSelect_(ss, invSalas_(d), '');
+  var prev = cs.value;
+  cs.innerHTML = cabFirst ? '<option value="">' + cabFirst + '</option>' : '';
+  d.cabinets.filter(function(c){ return c.salaId === ss.value; }).sort(invByNome_).forEach(function(c){
+    var o = document.createElement('option'); o.value = c.id; o.textContent = c.nome; cs.appendChild(o);
+  });
+  if (prev && Array.prototype.some.call(cs.options, function(o){ return o.value === prev; })) cs.value = prev;
+}
+function invFillAdd_(d){
+  invFillSalaCab_('add-sala', 'add-cab', d, '');
+  invFillSalaCab_('bulk-sala', 'bulk-cab', d, '— indicada em cada linha (1.ª coluna) —');
+}
+// Salta para a lista com filtros já aplicados.
+function invIr_(o){
+  INV.pend = Object.assign({ sala: '', cab: '', tipo: '', baixo: false, q: '' }, o || {});
+  INV.limite = 100;
+  goTab_('cabs', 'geral');
+  if (dashCache) renderCabsTab(dashCache);
+}
+
+function invBadge_(td, cls, txt){
+  var b = document.createElement('span'); b.className = 'badge ' + cls; b.textContent = txt; b.style.marginRight = '4px'; td.appendChild(b);
+}
+function renderInvTable_(rows){
+  var tb = document.querySelector('#inv-table tbody'); tb.innerHTML = '';
+  var nIt = 0, nBaixo = 0, uMob = 0;
+  rows.forEach(function(r){
+    if (r.kind === 'item') nIt++; else uMob += Number(r.m.quantidade) || 0;
+    if (r.low) nBaixo++;
+  });
+  invEl_('inv-summary').textContent = rows.length + ' linha' + (rows.length === 1 ? '' : 's') + ' · ' + nIt + ' ite' + (nIt === 1 ? 'm' : 'ns') +
+    ' · ' + fmtQty(uMob) + ' un. de mobiliário' + (nBaixo ? ' · ' + nBaixo + ' a precisar de atenção' : '');
+  if (!rows.length){
+    var tr0 = document.createElement('tr'), td0 = document.createElement('td');
+    td0.colSpan = 7; td0.className = 'muted'; td0.textContent = 'Sem resultados com estes filtros.';
+    tr0.appendChild(td0); tb.appendChild(tr0); return;
+  }
+  rows.slice(0, INV.limite).forEach(function(r){
+    var tr = document.createElement('tr');
+    tr.innerHTML = '<td></td><td></td><td></td><td></td><td></td><td></td><td></td>';
+    tr.className = (r.low ? 'low' : '') + (r.ativa ? '' : ' inactive');
+    tr.children[0].textContent = r.sala;
+    tr.children[1].textContent = r.cab;
+    tr.children[2].textContent = r.nome;
+    tr.children[3].textContent = invTipoLabel_(r);
+    var ac = tableActionsCell_(tr, 6);
+    if (r.kind === 'item'){
+      var it = r.it;
+      tr.children[4].textContent = fmtQty(it.saldo) + ' ' + unitLabel(it.unidade);
+      if (r.low) invBadge_(tr.children[5], 'low', 'stock baixo');
+      if (!r.ativa) invBadge_(tr.children[5], 'off', 'valência desativada');
+      if (it.indisponivel > 0) tr.children[5].appendChild(document.createTextNode(fmtQty(it.indisponivel) + ' danificado(s)'));
+      if (!tr.children[5].childNodes.length) tr.children[5].textContent = '—';
+      ac.appendChild(rowModalBtn_(invItemCfg_(r), true));
+      ac.appendChild(actBtn_('＋', 'Repor stock', 'primary', function(){
+        var v = prompt('Repor quanto de "' + it.nome + '" (' + unitLabel(it.unidade) + ')?', '');
+        if (v === null) return;
+        var q = Number(String(v).replace(',', '.'));
+        if (!q || q <= 0){ toast('Indica uma quantidade válida.'); return; }
+        invRepor_(it, q);
+      }));
+      ac.appendChild(actBtn_('✕', 'Eliminar item', 'danger', function(){ confirmDeleteItems_([it.id]); }));
+    } else {
+      var m = r.m;
+      tr.children[4].textContent = fmtQty(m.quantidade);
+      tr.children[5].textContent = MOB_LABELS[m.estado] || m.estado;
+      ac.appendChild(rowModalBtn_(invMobCfg_(m), true));
+      ac.appendChild(actBtn_('✕', 'Eliminar móvel', 'danger', function(){ invMobDel_(m); }));
+    }
+    tb.appendChild(tr);
+  });
+  if (rows.length > INV.limite){
+    var trm = document.createElement('tr'), tdm = document.createElement('td'); tdm.colSpan = 7; tdm.style.textAlign = 'center';
+    var bm = document.createElement('button'); bm.type = 'button'; bm.className = 'btn secondary';
+    bm.textContent = 'Mostrar mais (' + Math.min(100, rows.length - INV.limite) + ' de ' + (rows.length - INV.limite) + ' restantes)';
+    bm.addEventListener('click', function(){ INV.limite += 100; renderCabsTab(dashCache); });
+    tdm.appendChild(bm); trm.appendChild(tdm); tb.appendChild(trm);
+  }
+}
+
+function invRepor_(it, q){
+  adjustStockSaldo_(it.id, q);
+  dashCache.movements.unshift({
+    id: 'tmp-' + Date.now(), timestamp: new Date().toISOString(), armarioId: it.armarioId, armarioNome: it.armarioNome,
+    itemId: it.id, itemNome: it.nome, categoria: it.categoria, unidade: it.unidade,
+    nomeUser: 'Administração', role: 'admin', tipo: 'reposicao', quantidade: q, estado: ''
+  });
+  renderAllAdminTabs();
+  toast('Stock reposto: +' + fmtQty(q) + ' ' + unitLabel(it.unidade) + '.');
+  bgRun_('api_adminRestock', adminState.token, it.id, q);
+}
+function invItemCfg_(r){
+  var it = r.it, un = unitLabel(it.unidade);
+  return {
+    kicker: 'Inventário · ' + r.sala,
+    title: it.nome,
+    subtitle: r.cab + ' · ' + (it.categoria === 'consumivel' ? 'consumível' : 'equipamento'),
+    details: [
+      { label: 'Sala', value: r.sala }, { label: 'Valência', value: r.cab },
+      { label: 'Categoria', value: it.categoria === 'consumivel' ? 'Consumível' : 'Equipamento' }, { label: 'Unidade', value: un },
+      { label: 'Existência inicial', value: fmtQty(it.stockInicial) + ' ' + un }, { label: 'Saldo atual', value: fmtQty(it.saldo) + ' ' + un },
+      { label: 'Indisponível', value: it.indisponivel > 0 ? fmtQty(it.indisponivel) + ' ' + un + ' (danificado)' : '' }
+    ],
+    fields: [
+      { key: 'repor', label: 'Repor stock (+' + un + ')', type: 'number', value: '', min: 0, step: 'any', placeholder: '0' },
+      { key: 'nome', label: 'Nome', type: 'text', value: it.nome, maxlength: 150 },
+      { key: 'limite', label: 'Limite mínimo (0 desliga o aviso)', type: 'number', value: it.limiteMinimo || 0, min: 0, step: 'any' }
+    ],
+    saveLabel: 'Guardar',
+    onSave: function(v, fail){
+      var nome = String(v.nome || '').trim(), lim = Number(v.limite) || 0, rep = Number(v.repor) || 0;
+      if (!nome){ fail('O nome não pode ficar vazio.'); return; }
+      if (lim < 0 || rep < 0){ fail('Valores inválidos.'); return; }
+      if (dashCache.stock.some(function(x){ return x.id !== it.id && x.armarioId === it.armarioId && fold(x.nome) === fold(nome); })){ fail('Já existe um item com esse nome nesta valência.'); return; }
+      var mudou = nome !== it.nome || lim !== (Number(it.limiteMinimo) || 0);
+      if (mudou){
+        it.nome = nome; it.limiteMinimo = lim;
+        var base = dashCache.items.filter(function(x){ return x.id === it.id; })[0];
+        if (base){ base.nome = nome; base.limiteMinimo = lim; }
+        bgRun_('api_adminUpdateItem', adminState.token, it.id, nome, lim);
+      }
+      closeRowModal_();
+      if (rep > 0) invRepor_(it, rep);
+      else { renderAllAdminTabs(); toast(mudou ? 'Item guardado.' : 'Sem alterações.'); }
+    },
+    actions: [
+      { label: '📄 PDF desta valência', onClick: function(){ closeRowModal_(); invExportar_(invRows_(dashCache).filter(function(x){ return x.cabId === r.cabId; }), 'Inventário — ' + r.cab + ' (' + r.sala + ')'); } },
+      { label: '✕ Eliminar item', className: 'btn danger', onClick: function(){ closeRowModal_(); confirmDeleteItems_([it.id]); } }
+    ]
+  };
+}
+function invMobDel_(m){
+  if (!confirm('Eliminar "' + m.nome + '" (' + m.sala + ')?')) return;
+  dashCache.mobiliario = dashCache.mobiliario.filter(function(x){ return x.id !== m.id; });
+  renderAllAdminTabs(); toast('Eliminado.');
+  bgRun_('api_adminMobDelete', adminState.token, [m.id]);
+}
+function invMobCfg_(m){
+  return {
+    kicker: 'Mobiliário · ' + m.sala,
+    title: m.nome,
+    subtitle: fmtQty(m.quantidade) + ' unidade' + (Number(m.quantidade) === 1 ? '' : 's') + ' · ' + (MOB_LABELS[m.estado] || m.estado),
+    details: [
+      { label: 'Sala', value: m.sala, wide: true }, { label: 'Quantidade', value: fmtQty(m.quantidade) },
+      { label: 'Estado', value: MOB_LABELS[m.estado] || m.estado }, { label: 'Registado em', value: m.criadoEm ? fmtDateTime(m.criadoEm) : '' },
+      { label: 'Notas', value: m.notas || '—', wide: true }
+    ],
+    fields: [
+      { key: 'salaId', label: 'Sala', type: 'select', value: m.salaId, options: invSalas_(dashCache).map(function(s){ return { value: s.id, label: s.nome }; }) },
+      { key: 'nome', label: 'Móvel / equipamento', type: 'text', value: m.nome, maxlength: 150 },
+      { key: 'quantidade', label: 'Quantidade', type: 'number', value: m.quantidade, min: 1, step: 1 },
+      { key: 'estado', label: 'Estado', type: 'select', value: m.estado, options: Object.keys(MOB_LABELS).map(function(k){ return { value: k, label: MOB_LABELS[k] }; }) },
+      { key: 'notas', label: 'Notas', type: 'textarea', value: m.notas || '', maxlength: 300 }
+    ],
+    onSave: function(v, fail){
+      var sala = (dashCache.salas || []).filter(function(s){ return s.id === v.salaId; })[0];
+      var nome = String(v.nome || '').trim(), qtd = Math.floor(Number(v.quantidade));
+      if (!sala){ fail('Escolhe a sala.'); return; }
+      if (!nome){ fail('O nome não pode ficar vazio.'); return; }
+      if (!qtd || qtd < 1){ fail('Indica uma quantidade válida.'); return; }
+      m.salaId = sala.id; m.sala = sala.nome; m.nome = nome; m.quantidade = qtd; m.estado = v.estado; m.notas = String(v.notas || '').trim();
+      closeRowModal_(); renderAllAdminTabs(); toast('Guardado.');
+      mobSave_(m);
+    },
+    actions: [{ label: '✕ Eliminar', className: 'btn danger', onClick: function(){ closeRowModal_(); invMobDel_(m); } }]
+  };
+}
+
+/* ---- salas e valências ---- */
+function invBtn_(box, txt, cls, fn){
+  var b = document.createElement('button'); b.type = 'button'; b.className = 'btn ' + cls; b.textContent = txt;
+  b.style.cssText = 'margin:0;padding:6px 12px;font-size:12px'; b.addEventListener('click', fn); box.appendChild(b); return b;
+}
+function invCabToggle_(c){
+  var publicar = c.ativo === false;
+  c.ativo = publicar;
+  renderAllAdminTabs();
+  toast(publicar ? 'Valência publicada.' : 'Valência desativada — só a administração a vê.');
+  bgRun_('api_adminSetCabinetAtivo', adminState.token, c.id, publicar);
+}
+function invCabDelete_(c){
+  var itsC = dashCache.items.filter(function(i){ return i.armarioId === c.id; });
+  var fora = (dashCache.outstanding || []).filter(function(o){ return o.armarioId === c.id; }).length;
+  var msg = 'Eliminar "' + c.nome + '"' + (itsC.length ? ' e os seus ' + itsC.length + ' item' + (itsC.length === 1 ? '' : 's') : '') + '?\n\nO histórico mantém-se.';
+  if (fora) msg += '\nAtenção: há ' + fora + ' linha(s) de material por devolver nesta valência; deixam de aparecer em "Material por devolver".';
+  if (!confirm(msg)) return;
+  removeItemsLocal_(itsC.map(function(i){ return i.id; }));
+  dashCache.cabinets = dashCache.cabinets.filter(function(x){ return x.id !== c.id; });
+  renderAllAdminTabs(); toast('Valência eliminada.');
+  bgRun_('api_adminDeleteCabinet', adminState.token, c.id);
+}
+function invCabQr_(tr, c){
+  var ex = tr.nextElementSibling;
+  if (ex && ex.classList.contains('pc-qrow')){ ex.parentNode.removeChild(ex); return; }
+  var linha = document.createElement('tr'); linha.className = 'pc-qrow';
+  var cel = document.createElement('td'); cel.colSpan = 5;
+  var box = document.createElement('div'); box.className = 'qr-box open'; box.textContent = 'A gerar…';
+  cel.appendChild(box); linha.appendChild(cel); tr.parentNode.insertBefore(linha, tr.nextSibling);
+  gsRun('api_adminCabinetUrl', c.id).then(function(url){
+    box.innerHTML = '';
+    try{ box.insertAdjacentHTML('afterbegin', pcQrSvg_(url, 5)); }catch(e){ box.textContent = 'Não foi possível gerar o QR.'; return; }
+    var link = document.createElement('div'); link.className = 'link'; link.textContent = url; box.appendChild(link);
+    var pr = document.createElement('button'); pr.type = 'button'; pr.className = 'btn'; pr.textContent = '🖨 Imprimir etiqueta';
+    pr.addEventListener('click', function(){ pcImprimirEtiquetas_([{ nome: c.nome, sub: c.sala, url: url }]); });
+    box.appendChild(pr);
+  }).catch(function(){ box.textContent = 'Erro de ligação.'; });
+}
+function invExportCab_(c){
+  invExportar_(invRows_(dashCache).filter(function(r){ return r.cabId === c.id; }), 'Inventário — ' + c.nome + ' (' + c.sala + ')');
+}
+function invCabCfg_(c, nItens){
+  return {
+    kicker: 'Valência · ' + c.sala,
+    title: c.nome,
+    subtitle: nItens + ' item' + (nItens === 1 ? '' : 's') + (c.ativo === false ? ' · desativada' : ''),
+    details: [
+      { label: 'Sala', value: c.sala }, { label: 'Itens', value: String(nItens) },
+      { label: 'Estado', value: c.ativo === false ? 'Desativada (invisível para os utilizadores)' : 'Ativa', wide: true }
+    ],
+    actions: [
+      { label: 'Ver itens', className: 'btn', onClick: function(){ closeRowModal_(); invIr_({ sala: c.salaId, cab: c.id }); } },
+      { label: '📄 PDF', onClick: function(){ closeRowModal_(); invExportCab_(c); } },
+      { label: c.ativo === false ? 'Publicar' : 'Desativar', onClick: function(){ closeRowModal_(); invCabToggle_(c); } },
+      { label: 'Eliminar', className: 'btn danger', onClick: function(){ closeRowModal_(); invCabDelete_(c); } }
+    ]
+  };
+}
+function invSalaRename_(s){
+  var nome = prompt('Novo nome da sala:', s.nome); if (nome === null) return;
+  nome = nome.trim(); if (!nome){ toast('O nome não pode ficar vazio.'); return; }
+  if ((dashCache.salas || []).some(function(x){ return x.id !== s.id && fold(x.nome) === fold(nome); })){ toast('Já existe uma sala com esse nome.'); return; }
+  s.nome = nome;
+  dashCache.cabinets.forEach(function(c){ if (c.salaId === s.id) c.sala = nome; });
+  (dashCache.mobiliario || []).forEach(function(m){ if (m.salaId === s.id) m.sala = nome; });
+  renderAllAdminTabs(); toast('Sala renomeada.');
+  bgRun_('api_adminRenameSala', adminState.token, s.id, nome);
+}
+function invSalaDelete_(s, vazia){
+  if (!vazia){ toast('Só se elimina uma sala vazia. Remove primeiro as valências e o mobiliário.'); return; }
+  if (!confirm('Eliminar a sala "' + s.nome + '"?')) return;
+  dashCache.salas = dashCache.salas.filter(function(x){ return x.id !== s.id; });
+  renderAllAdminTabs(); toast('Sala eliminada.');
+  bgRun_('api_adminDeleteSala', adminState.token, s.id);
+}
+function renderInvSalas_(d){
+  var wrap = invEl_('inv-salas'); wrap.innerHTML = '';
+  var all = invRows_(d);
+  invSalas_(d).forEach(function(s){
+    var cabs = d.cabinets.filter(function(c){ return c.salaId === s.id; }).sort(invByNome_);
+    var rs = all.filter(function(r){ return r.salaId === s.id; });
+    var nIt = rs.filter(function(r){ return r.kind === 'item'; }).length, nMob = rs.length - nIt;
+    var sec = document.createElement('div'); sec.className = 'card';
     var head = document.createElement('div'); head.className = 'sala-head';
     var tt = document.createElement('div');
     var h2 = document.createElement('h2'); h2.textContent = '🏫 ' + s.nome;
     var cnt = document.createElement('div'); cnt.className = 'muted';
-    var nInativas = cabsHere.filter(function(c){ return c.ativo === false; }).length;
-    cnt.textContent = cabsHere.length + ' valência' + (cabsHere.length === 1 ? '' : 's') + (nInativas ? ' (' + nInativas + ' desativada' + (nInativas === 1 ? '' : 's') + ')' : '') +
-      ' · ' + mobHere.length + ' linha' + (mobHere.length === 1 ? '' : 's') + ' de mobiliário';
+    cnt.textContent = cabs.length + ' valência' + (cabs.length === 1 ? '' : 's') + ' · ' + nIt + ' ite' + (nIt === 1 ? 'm' : 'ns') + ' · ' + nMob + ' linha' + (nMob === 1 ? '' : 's') + ' de mobiliário';
     tt.appendChild(h2); tt.appendChild(cnt); head.appendChild(tt);
     var acts = document.createElement('div'); acts.style.cssText = 'display:flex;gap:6px;flex-wrap:wrap';
-    function sbtn(txt, cls, fn){ var b = document.createElement('button'); b.type = 'button'; b.className = 'btn ' + cls; b.textContent = txt; b.style.cssText = 'margin:0;padding:6px 12px;font-size:12px'; b.addEventListener('click', fn); acts.appendChild(b); }
-    sbtn('🪑 Mobiliário', 'secondary', function(){
-      goTab_('mob', 'lista'); renderMobTab_();
-      var fs = document.getElementById('mob-filter-sala'); fs.value = s.id; renderMobTab_();
-    });
-    sbtn('✎ Renomear', 'secondary', function(){
-      var nome = prompt('Novo nome da sala:', s.nome); if (nome === null) return;
-      nome = nome.trim(); if (!nome){ toast('O nome não pode ficar vazio.'); return; }
-      if ((dashCache.salas || []).some(function(x){ return x.id !== s.id && fold(x.nome) === fold(nome); })){ toast('Já existe uma sala com esse nome.'); return; }
-      s.nome = nome;
-      dashCache.cabinets.forEach(function(c){ if (c.salaId === s.id) c.sala = nome; });
-      (dashCache.mobiliario || []).forEach(function(m){ if (m.salaId === s.id) m.sala = nome; });
-      renderAllAdminTabs(); toast('Sala renomeada.');
-      bgRun_('api_adminRenameSala', adminState.token, s.id, nome);
-    });
-    sbtn('Eliminar', 'danger', function(){
-      if (cabsHere.length || mobHere.length){ toast('Só se elimina uma sala vazia. Remove primeiro as valências e o mobiliário desta sala.'); return; }
-      if (!confirm('Eliminar a sala "' + s.nome + '"?')) return;
-      dashCache.salas = dashCache.salas.filter(function(x){ return x.id !== s.id; });
-      renderAllAdminTabs(); toast('Sala eliminada.');
-      bgRun_('api_adminDeleteSala', adminState.token, s.id);
-    });
+    invBtn_(acts, 'Ver inventário', '', function(){ invIr_({ sala: s.id }); });
+    invBtn_(acts, 'Ver mobiliário', 'secondary', function(){ invIr_({ sala: s.id, tipo: 'mobiliario' }); });
+    invBtn_(acts, '📄 PDF da sala', 'secondary', function(){ invExportar_(rs, 'Inventário — ' + s.nome); });
+    invBtn_(acts, '✎ Renomear', 'secondary', function(){ invSalaRename_(s); });
+    invBtn_(acts, 'Eliminar', 'danger', function(){ invSalaDelete_(s, !cabs.length && !nMob); });
     head.appendChild(acts); sec.appendChild(head);
+
     var nw = document.createElement('div'); nw.className = 'sala-new';
-    var ni = document.createElement('input'); ni.type = 'text'; ni.maxLength = 150; ni.placeholder = 'Nova valência / armário nesta sala (ex.: Impressão 3D)'; ni.setAttribute('aria-label', 'Nome da nova valência em ' + s.nome);
+    var ni = document.createElement('input'); ni.type = 'text'; ni.maxLength = 150; ni.placeholder = 'Nova valência nesta sala (ex.: Impressão 3D)'; ni.setAttribute('aria-label', 'Nome da nova valência em ' + s.nome);
     var nb = document.createElement('button'); nb.type = 'button'; nb.className = 'btn'; nb.textContent = '+ Criar valência';
     nb.addEventListener('click', function(){
       var nome = ni.value.trim(); if (!nome){ toast('Escreve o nome da valência.'); return; }
-      var newId = newClientId_();
-      dashCache.cabinets.push({ id: newId, nome: nome, sala: s.nome, salaId: s.id, ativo: true });
+      if (cabs.some(function(c){ return fold(c.nome) === fold(nome); })){ toast('Já existe uma valência com esse nome nesta sala.'); return; }
+      dashCache.cabinets.push({ id: newClientId_(), nome: nome, sala: s.nome, salaId: s.id, ativo: true });
+      var nid = dashCache.cabinets[dashCache.cabinets.length - 1].id;
       renderAllAdminTabs(); toast('Valência criada em ' + s.nome + '.');
-      bgRun_('api_adminCreateCabinet', adminState.token, nome, s.id, newId);
+      bgRun_('api_adminCreateCabinet', adminState.token, nome, s.id, nid);
     });
     ni.addEventListener('keydown', function(e){ if (e.key === 'Enter') nb.click(); });
     nw.appendChild(ni); nw.appendChild(nb); sec.appendChild(nw);
-    var grid = document.createElement('div'); grid.className = 'cabs-grid'; sec.appendChild(grid);
-    grids[s.id] = grid; wrap.appendChild(sec);
-  }
-  (data.salas || []).slice().sort(function(x, y){ return fold(x.nome).localeCompare(fold(y.nome)); }).forEach(makeSection_);
-  function gridFor_(c){
-    if (!grids[c.salaId]) makeSection_({ id: c.salaId || '_', nome: c.sala || 'Sem sala' });
-    return grids[c.salaId] || grids['_'];
-  }
-  data.cabinets.forEach(function(c){
-    var inativa = c.ativo === false;
-    var block = document.createElement('div');
-    block.className = 'cab-block' + (inativa ? ' cab-inactive' : '');
-    var head = document.createElement('div');
-    head.className = 'head';
-    head.innerHTML = '<div><b></b><div class="muted"></div></div>';
-    head.querySelector('b').textContent = c.nome;
-    if (inativa){
-      var badge = document.createElement('span');
-      badge.className = 'cab-badge';
-      badge.textContent = 'Desativada';
-      badge.title = 'Invisível para alunos, professores e quiosques. Só a administração a vê e pode alterá-la.';
-      head.querySelector('b').appendChild(document.createTextNode(' '));
-      head.querySelector('b').appendChild(badge);
+
+    var tw = document.createElement('div'); tw.className = 'table-wrap';
+    var tbl = document.createElement('table');
+    tbl.innerHTML = '<thead><tr><th>Valência</th><th>Itens</th><th>Stock baixo</th><th>Estado</th><th aria-label="Ações"></th></tr></thead><tbody></tbody>';
+    var tb = tbl.querySelector('tbody');
+    if (!cabs.length){
+      var tr0 = document.createElement('tr'), td0 = document.createElement('td'); td0.colSpan = 5; td0.className = 'muted'; td0.textContent = 'Ainda sem valências nesta sala.';
+      tr0.appendChild(td0); tb.appendChild(tr0);
     }
-    head.querySelector('.muted').textContent = '📍 ' + c.sala + (inativa ? ' · invisível para os utilizadores' : '');
-    var actions = document.createElement('div');
-    var visBtn = document.createElement('button');
-    visBtn.className = 'btn ' + (inativa ? '' : 'secondary');
-    visBtn.type = 'button'; visBtn.style.marginTop = '0';
-    visBtn.textContent = inativa ? 'Publicar' : 'Desativar';
-    visBtn.title = inativa
-      ? 'Voltar a mostrar a valência a alunos, professores e quiosques'
-      : 'Esconder a valência de todos (só a administração continua a vê-la e a poder alterá-la)';
-    visBtn.addEventListener('click', function(){
-      var publicar = c.ativo === false;
-      c.ativo = publicar;
-      renderAllAdminTabs();
-      toast(publicar ? 'Valência publicada.' : 'Valência desativada — só a administração a vê.');
-      bgRun_('api_adminSetCabinetAtivo', adminState.token, c.id, publicar);
+    cabs.forEach(function(c){
+      var its = rs.filter(function(r){ return r.cabId === c.id; }), low = its.filter(function(r){ return r.low; }).length;
+      var tr = document.createElement('tr'); tr.innerHTML = '<td></td><td></td><td></td><td></td><td></td>';
+      if (c.ativo === false) tr.className = 'inactive';
+      tr.children[0].textContent = c.nome;
+      tr.children[1].textContent = String(its.length);
+      tr.children[2].textContent = low ? String(low) : '—';
+      tr.children[3].textContent = c.ativo === false ? 'Desativada' : 'Ativa';
+      var ac = tableActionsCell_(tr, 4);
+      ac.appendChild(rowModalBtn_(invCabCfg_(c, its.length), false));
+      ac.appendChild(actBtn_('▦', 'QR da valência', '', function(){ invCabQr_(tr, c); }));
+      ac.appendChild(actBtn_('📄', 'PDF desta valência', '', function(){ invExportCab_(c); }));
+      ac.appendChild(actBtn_('✕', 'Eliminar valência', 'danger', function(){ invCabDelete_(c); }));
+      tb.appendChild(tr);
     });
-    var qrBtn = document.createElement('button'); qrBtn.className='btn amber'; qrBtn.type='button'; qrBtn.style.marginTop='0'; qrBtn.textContent='▦ QR';
-    var delBtn = document.createElement('button'); delBtn.className='btn danger'; delBtn.type='button'; delBtn.style.marginTop='0'; delBtn.textContent='Eliminar';
-    delBtn.addEventListener('click', function(){
-      var itsC = dashCache.items.filter(function(i){ return i.armarioId === c.id; });
-      var fora = (dashCache.outstanding || []).filter(function(o){ return o.armarioId === c.id; }).length;
-      var msg = 'Eliminar "' + c.nome + '"' + (itsC.length ? ' e os seus ' + itsC.length + ' item' + (itsC.length === 1 ? '' : 's') : '') + '?\n\nO histórico mantém-se.';
-      if (fora) msg += '\nAtenção: há ' + fora + ' linha(s) de material por devolver nesta valência; deixam de aparecer em "Material por devolver".';
-      if (!confirm(msg)) return;
-      removeItemsLocal_(itsC.map(function(i){ return i.id; }));
-      dashCache.cabinets = dashCache.cabinets.filter(function(x){ return x.id !== c.id; });
-      renderAllAdminTabs();
-      toast('Valência eliminada.');
-      bgRun_('api_adminDeleteCabinet', adminState.token, c.id);
-    });
-    actions.appendChild(visBtn); actions.appendChild(qrBtn); actions.appendChild(delBtn);
-    head.appendChild(actions);
-    block.appendChild(head);
-
-    var itemsOfCab = data.items.filter(function(i){ return i.armarioId === c.id; });
-    block.dataset.cab = fold(c.nome + ' ' + c.sala);
-    block.dataset.items = fold(itemsOfCab.map(function(i){ return i.nome; }).join(' '));
-    var itemsList = document.createElement('div');
-    itemsList.style.marginTop = '8px';
-    if (!itemsOfCab.length){
-      var e = document.createElement('div'); e.className='muted'; e.textContent='Ainda sem itens.'; itemsList.appendChild(e);
-    } else {
-      itemsList.appendChild(buildSelBar_(itemsList));
-      itemsOfCab.forEach(function(it){
-        var stockEntry = (data.stock || []).find(function(s){ return s.id === it.id; });
-        var saldoAtual = stockEntry ? stockEntry.saldo : it.stockInicial;
-
-        var row = document.createElement('div');
-        row.dataset.item = fold(it.nome);
-        row.style.cssText = 'display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;padding:8px 0;font-size:13px;border-top:1px dashed var(--border)';
-
-        var left = document.createElement('span');
-        left.textContent = it.nome + ' (' + (it.categoria==='consumivel'?'consumível':'equipamento') + ') — inicial: ' +
-          fmtQty(it.stockInicial) + ' ' + unitLabel(it.unidade) + ' · saldo atual: ' + fmtQty(saldoAtual) + ' ' + unitLabel(it.unidade) +
-          (it.limiteMinimo > 0 ? ' · limite mín.: ' + fmtQty(it.limiteMinimo) + ' ' + unitLabel(it.unidade) : '');
-        var leftWrap = document.createElement('span');
-        leftWrap.style.cssText = 'display:flex;align-items:center;gap:8px';
-        var selBox = document.createElement('input');
-        selBox.type = 'checkbox'; selBox.className = 'it-sel'; selBox.dataset.id = it.id; selBox.style.width = 'auto';
-        selBox.setAttribute('aria-label', 'Selecionar ' + it.nome);
-        leftWrap.appendChild(selBox); leftWrap.appendChild(left);
-        row.appendChild(leftWrap);
-
-        var right = document.createElement('span');
-        right.style.cssText = 'display:flex;gap:6px;align-items:center;flex-wrap:wrap';
-
-        var restockInput = document.createElement('input');
-        restockInput.type = 'number'; restockInput.min = '0'; restockInput.step = 'any';
-        restockInput.placeholder = 'Repor qtd.';
-        restockInput.style.cssText = 'width:100px;margin-top:0';
-
-        var restockBtn = document.createElement('button');
-        restockBtn.textContent = '+ Repor stock'; restockBtn.className = 'btn amber'; restockBtn.type = 'button';
-        restockBtn.style.cssText = 'margin-top:0;padding:6px 10px;font-size:11px';
-        restockBtn.addEventListener('click', function(){
-          var q = Number(restockInput.value);
-          if (!q || q <= 0){ toast('Indica uma quantidade válida.'); return; }
-          adjustStockSaldo_(it.id, q);
-          dashCache.movements.unshift({
-            id: 'tmp-' + Date.now(), timestamp: new Date().toISOString(), armarioId: it.armarioId, armarioNome: c.nome,
-            itemId: it.id, itemNome: it.nome, categoria: it.categoria, unidade: it.unidade,
-            nomeUser: 'Administração', role: 'admin', tipo: 'reposicao', quantidade: q, estado: ''
-          });
-          renderAllAdminTabs();
-          toast('Stock reposto: +' + fmtQty(q) + ' ' + unitLabel(it.unidade) + '.');
-          bgRun_('api_adminRestock', adminState.token, it.id, q);
-        });
-
-        var limitBtn = document.createElement('button');
-        limitBtn.textContent = '⚑ Limite'; limitBtn.className = 'btn secondary'; limitBtn.type = 'button';
-        limitBtn.title = 'Definir limite mínimo de stock para avisos automáticos';
-        limitBtn.style.cssText = 'margin-top:0;padding:6px 10px;font-size:11px';
-        limitBtn.addEventListener('click', function(){
-          var novo = prompt('Limite mínimo de "' + it.nome + '" (' + unitLabel(it.unidade) + '). 0 desliga o aviso:', it.limiteMinimo || 0);
-          if (novo === null) return;
-          var lim = Number(novo);
-          if (isNaN(lim) || lim < 0){ toast('Valor inválido.'); return; }
-          it.limiteMinimo = lim;
-          var stockEntry2 = dashCache.stock.find(function(s){ return s.id === it.id; });
-          if (stockEntry2) stockEntry2.limiteMinimo = lim;
-          renderAllAdminTabs();
-          toast('Limite mínimo atualizado.');
-          bgRun_('api_adminUpdateItemThreshold', adminState.token, it.id, lim);
-        });
-
-        var del = document.createElement('button');
-        del.textContent = '✕'; del.className='btn danger'; del.type='button'; del.style.cssText='margin-top:0;padding:6px 10px;font-size:11px';
-        del.addEventListener('click', function(){ confirmDeleteItems_([it.id]); });
-
-        right.appendChild(restockInput); right.appendChild(restockBtn); right.appendChild(limitBtn); right.appendChild(del);
-        row.appendChild(right);
-        itemsList.appendChild(row);
-      });
-    }
-    block.appendChild(itemsList);
-
-    var form = document.createElement('div');
-    form.style.marginTop = '10px';
-    form.innerHTML =
-      '<h3>Adicionar item</h3>' +
-      '<div class="grid3">' +
-        '<div><label>Nome</label><input type="text" class="it-name" placeholder="ex.: Filamento PLA"></div>' +
-        '<div><label>Categoria</label><select class="it-cat"><option value="consumivel">Consumível</option><option value="equipamento">Equipamento</option></select></div>' +
-        '<div><label>Unidade de medida</label><select class="it-unit"><option value="g">Gramas (g)</option><option value="ml">Mililitros (ml)</option><option value="un">Unidades (un)</option></select></div>' +
-      '</div>' +
-      '<div class="grid2">' +
-        '<div><label>Existência inicial</label><input type="number" class="it-qty" min="0" step="any"></div>' +
-        '<div><label>Limite mínimo (opcional — 0 desliga o aviso)</label><input type="number" class="it-limite" min="0" step="any" placeholder="ex.: 100"></div>' +
-      '</div>' +
-      '<button class="btn" type="button">Adicionar item</button>';
-    var catSel = form.querySelector('.it-cat');
-    var unitSel = form.querySelector('.it-unit');
-    catSel.addEventListener('change', function(){
-      if (catSel.value === 'equipamento'){ unitSel.value = 'un'; unitSel.disabled = true; }
-      else { unitSel.disabled = false; unitSel.value = 'g'; }
-    });
-    form.querySelector('button').addEventListener('click', function(){
-      var name = form.querySelector('.it-name').value.trim();
-      var cat = form.querySelector('.it-cat').value;
-      var qty = form.querySelector('.it-qty').value;
-      var limite = Number(form.querySelector('.it-limite').value) || 0;
-      var unidadeSel = (cat === 'equipamento') ? 'un' : unitSel.value;
-      if (!name || qty === '') { toast('Preenche o nome e a existência inicial.'); return; }
-      var newId = newClientId_();
-      dashCache.items.push({ id: newId, armarioId: c.id, nome: name, categoria: cat, unidade: unidadeSel, stockInicial: Number(qty), limiteMinimo: limite });
-      dashCache.stock.push({ id: newId, armarioId: c.id, nome: name, categoria: cat, unidade: unidadeSel, stockInicial: Number(qty), limiteMinimo: limite, saldo: Number(qty), indisponivel: 0, armarioNome: c.nome });
-      renderAllAdminTabs();
-      toast('Item adicionado.');
-      bgRun_('api_adminCreateItem', adminState.token, c.id, name, cat, Number(qty), limite, unidadeSel, newId);
-    });
-    block.appendChild(form);
-
-    var qrBox = document.createElement('div');
-    qrBox.className = 'qr-box';
-    block.appendChild(qrBox);
-    qrBtn.addEventListener('click', function(){
-      var opening = !qrBox.classList.contains('open');
-      qrBox.classList.toggle('open');
-      if (opening && !qrBox.dataset.rendered){
-        qrBox.dataset.rendered = '1';
-        gsRun('api_adminCabinetUrl', c.id).then(function(url){
-          try{
-            var qr = qrcode(0, 'M');
-            qr.addData(url);
-            qr.make();
-            qrBox.insertAdjacentHTML('afterbegin', qr.createSvgTag(5));
-          } catch(e){ qrBox.innerHTML = '<p class="muted">Não foi possível gerar o QR.</p>'; }
-          var p = document.createElement('div');
-          p.className = 'link';
-          p.textContent = url;
-          qrBox.appendChild(p);
-          var hint = document.createElement('p');
-          hint.style.cssText = 'color:#1b2430;font-size:11px;margin-top:6px';
-          hint.textContent = 'Imprime este código e cola-o na porta de "' + c.nome + '".';
-          qrBox.appendChild(hint);
-        });
-      }
-    });
-
-    gridFor_(c).appendChild(block);
+    tw.appendChild(tbl); sec.appendChild(tw);
+    wrap.appendChild(sec);
   });
-  applyCabsSearch_();
 }
 
 document.getElementById('sal-create').addEventListener('click', function(){
@@ -2217,6 +2328,308 @@ document.getElementById('sal-create').addEventListener('click', function(){
   bgRun_('api_adminCreateSala', adminState.token, nome, newId);
 });
 document.getElementById('sal-name').addEventListener('keydown', function(e){ if (e.key === 'Enter') document.getElementById('sal-create').click(); });
+
+/* ---- filtros ---- */
+['inv-search', 'inv-sala', 'inv-cab', 'inv-tipo', 'inv-baixo'].forEach(function(id){
+  ligarFiltro_(invEl_(id), function(){ INV.limite = 100; if (dashCache) renderCabsTab(dashCache); });
+});
+
+/* ---- adicionar item ---- */
+invEl_('add-sala').addEventListener('change', function(){ invFillSalaCab_('add-sala', 'add-cab', dashCache, ''); });
+invEl_('bulk-sala').addEventListener('change', function(){ invFillSalaCab_('bulk-sala', 'bulk-cab', dashCache, '— indicada em cada linha (1.ª coluna) —'); });
+invEl_('add-cat').addEventListener('change', function(){
+  var u = invEl_('add-unit');
+  if (this.value === 'equipamento'){ u.value = 'un'; u.disabled = true; } else { u.disabled = false; u.value = 'g'; }
+});
+invEl_('add-btn').addEventListener('click', function(){
+  var err = invEl_('add-error'); err.textContent = '';
+  var cab = dashCache.cabinets.filter(function(c){ return c.id === invEl_('add-cab').value; })[0];
+  var nome = invEl_('add-nome').value.trim().slice(0, 150), cat = invEl_('add-cat').value, qty = invEl_('add-qty').value;
+  var lim = Number(invEl_('add-limite').value) || 0;
+  var un = cat === 'equipamento' ? 'un' : invEl_('add-unit').value;
+  if (!cab){ err.textContent = 'Escolhe a sala e a valência.'; return; }
+  if (!nome || qty === ''){ err.textContent = 'Preenche o nome e a existência inicial.'; return; }
+  var q = cat === 'equipamento' ? Math.floor(Number(qty)) : Number(qty);
+  if (!isFinite(q) || q < 0 || lim < 0){ err.textContent = 'Valores inválidos.'; return; }
+  if (dashCache.items.some(function(i){ return i.armarioId === cab.id && fold(i.nome) === fold(nome); })){ err.textContent = 'Já existe um item com esse nome nesta valência.'; return; }
+  var id = newClientId_();
+  dashCache.items.push({ id: id, armarioId: cab.id, nome: nome, categoria: cat, unidade: un, stockInicial: q, limiteMinimo: lim });
+  dashCache.stock.push({ id: id, armarioId: cab.id, nome: nome, categoria: cat, unidade: un, stockInicial: q, limiteMinimo: lim, saldo: q, indisponivel: 0, armarioNome: cab.nome });
+  invEl_('add-nome').value = ''; invEl_('add-qty').value = ''; invEl_('add-limite').value = '';
+  renderAllAdminTabs();
+  toast('Item adicionado a ' + cab.nome + '.');
+  bgRun_('api_adminCreateItem', adminState.token, cab.id, nome, cat, q, lim, un, id);
+  invEl_('add-nome').focus();
+});
+['add-nome', 'add-qty', 'add-limite'].forEach(function(id){
+  invEl_(id).addEventListener('keydown', function(e){ if (e.key === 'Enter'){ e.preventDefault(); invEl_('add-btn').click(); } });
+});
+
+/* ---- adicionar em massa (opções avançadas) ---- */
+var BULK = { rows: [] };
+function invBulkParse_(text, salaId, cabId){
+  var d = dashCache, cabsSala = d.cabinets.filter(function(c){ return c.salaId === salaId; });
+  var fixa = cabId ? (cabsSala.filter(function(c){ return c.id === cabId; })[0] || null) : null;
+  var vistos = {}; d.items.forEach(function(i){ vistos[i.armarioId + '|' + fold(i.nome)] = true; });
+  var out = [], first = true;
+  String(text || '').split(/\r?\n/).forEach(function(line){
+    if (!line.trim()) return;
+    var sep = line.indexOf('\t') !== -1 ? '\t' : (line.indexOf(';') !== -1 ? ';' : ',');
+    var p = line.split(sep).map(function(x){ return x.trim(); });
+    if (first){ first = false; if (/^(valencia|nome)$/.test(fold(p[0]))) return; }
+    var num = function(x){ var s = String(x == null ? '' : x).trim(); if (s === '') return null; if (sep !== ',') s = s.replace(',', '.'); var n = Number(s); return isFinite(n) ? n : NaN; };
+    var r = { cab: fixa, cabTxt: fixa ? fixa.nome : '', nome: '', cat: '', unidade: '', qty: NaN, lim: 0, erro: '' };
+    if (!fixa){
+      r.cabTxt = p.shift() || '';
+      r.cab = cabsSala.filter(function(c){ return fold(c.nome) === fold(r.cabTxt); })[0] || null;
+    }
+    r.nome = (p[0] || '').slice(0, 150);
+    var f = fold(p[1] || '');
+    r.cat = f.indexOf('equip') === 0 ? 'equipamento' : (f.indexOf('cons') === 0 ? 'consumivel' : '');
+    var u = fold(p[2] || '');
+    r.unidade = r.cat === 'equipamento' ? 'un' : ((u === 'g' || u === 'ml' || u === 'un') ? u : (u ? '' : 'un'));
+    var q = num(p[3]), l = num(p[4]);
+    r.qty = q === null ? NaN : (r.cat === 'equipamento' ? Math.floor(q) : q);
+    r.lim = l === null ? 0 : l;
+    if (!r.cab) r.erro = 'Valência não encontrada nesta sala.';
+    else if (!r.nome) r.erro = 'Falta o nome.';
+    else if (!r.cat) r.erro = 'Categoria inválida (consumível ou equipamento).';
+    else if (!r.unidade) r.erro = 'Unidade inválida (g, ml ou un).';
+    else if (!isFinite(r.qty) || r.qty < 0) r.erro = 'Existência inválida.';
+    else if (!isFinite(r.lim) || r.lim < 0) r.erro = 'Limite inválido.';
+    else if (vistos[r.cab.id + '|' + fold(r.nome)]) r.erro = 'Já existe (ignorado).';
+    else vistos[r.cab.id + '|' + fold(r.nome)] = true;
+    out.push(r);
+  });
+  return out;
+}
+invEl_('bulk-preview').addEventListener('click', function(){
+  var err = invEl_('bulk-error'); err.textContent = ''; invEl_('bulk-result').textContent = '';
+  var box = invEl_('bulk-box');
+  var rows = invBulkParse_(invEl_('bulk-text').value, invEl_('bulk-sala').value, invEl_('bulk-cab').value);
+  BULK.rows = rows;
+  if (!rows.length){ box.classList.add('hidden'); err.textContent = 'Cola primeiro a lista.'; return; }
+  if (rows.length > 500){ box.classList.add('hidden'); err.textContent = 'No máximo 500 linhas de cada vez.'; return; }
+  var tb = document.querySelector('#bulk-table tbody'); tb.innerHTML = '';
+  rows.forEach(function(r){
+    var tr = document.createElement('tr'); tr.innerHTML = '<td></td><td></td><td></td><td></td><td></td><td></td><td></td>';
+    tr.children[0].textContent = r.cab ? r.cab.nome : (r.cabTxt || '—');
+    tr.children[1].textContent = r.nome || '—';
+    tr.children[2].textContent = r.cat === 'equipamento' ? 'Equipamento' : (r.cat ? 'Consumível' : '—');
+    tr.children[3].textContent = r.unidade || '—';
+    tr.children[4].textContent = isFinite(r.qty) ? fmtQty(r.qty) : '—';
+    tr.children[5].textContent = r.lim > 0 ? fmtQty(r.lim) : '—';
+    tr.children[6].textContent = r.erro ? '❌ ' + r.erro : '✅ pronto';
+    if (r.erro) tr.className = 'low';
+    tb.appendChild(tr);
+  });
+  var ok = rows.filter(function(r){ return !r.erro; }).length;
+  var go = invEl_('bulk-go'); go.textContent = 'Importar ' + ok + ' ite' + (ok === 1 ? 'm' : 'ns'); go.disabled = ok === 0;
+  box.classList.remove('hidden');
+});
+invEl_('bulk-go').addEventListener('click', function(){
+  var ok = BULK.rows.filter(function(r){ return !r.erro; });
+  if (!ok.length) return;
+  if (!confirm('Importar ' + ok.length + ' item(ns)?')) return;
+  var lista = ok.map(function(r){
+    return { id: newClientId_(), armarioId: r.cab.id, nome: r.nome, categoria: r.cat, unidade: r.unidade, stockInicial: r.qty, limiteMinimo: r.lim };
+  });
+  lista.forEach(function(it, i){
+    dashCache.items.push(Object.assign({}, it));
+    dashCache.stock.push(Object.assign({}, it, { saldo: it.stockInicial, indisponivel: 0, armarioNome: ok[i].cab.nome }));
+  });
+  invEl_('bulk-text').value = ''; invEl_('bulk-box').classList.add('hidden'); BULK.rows = [];
+  renderAllAdminTabs();
+  invEl_('bulk-result').textContent = '✅ ' + lista.length + ' ite' + (lista.length === 1 ? 'm' : 'ns') + ' adicionado(s). A guardar no servidor…';
+  gsRunLong_('api_adminCreateItems', adminState.token, lista).then(function(res){
+    if (!res || !res.ok){ invEl_('bulk-result').textContent = '⚠️ Não foi possível guardar. A repor o estado real.'; syncDashboard_(); return; }
+    invEl_('bulk-result').textContent = '✅ ' + res.criados + ' guardado(s) no servidor' + (res.ignorados ? ' · ' + res.ignorados + ' ignorado(s)' : '') + '.';
+    syncDashboard_();
+  }).catch(function(){ invEl_('bulk-result').textContent = '⚠️ Sem resposta do servidor. Confirma na lista antes de repetir.'; syncDashboard_(); });
+});
+
+/* ---- exportação ---- */
+function invTituloFiltro_(f, d){
+  var sala = (d.salas || []).filter(function(s){ return s.id === f.sala; })[0];
+  var cab = d.cabinets.filter(function(c){ return c.id === f.cab; })[0];
+  if (cab) return 'Inventário — ' + cab.nome + (sala ? ' (' + sala.nome + ')' : '');
+  if (sala) return 'Inventário — ' + sala.nome;
+  return 'Inventário do CTE';
+}
+function invDescFiltro_(f){
+  var out = [], t = invEl_('inv-tipo');
+  if (f.tipo) out.push('Tipo: ' + t.options[t.selectedIndex].textContent);
+  if (f.baixo) out.push('Só stock baixo / a substituir');
+  var q = invEl_('inv-search').value.trim(); if (q) out.push('Pesquisa: "' + q + '"');
+  return out;
+}
+function invExportar_(rows, titulo, filtros){
+  if (!rows.length){ toast('Não há nada para exportar.'); return; }
+  var bytes;
+  try{ bytes = pdfBytes_(buildInventoryPdf_(rows, { titulo: titulo, filtros: filtros || [] })); }
+  catch(e){ toast('Não foi possível gerar o PDF.'); return; }
+  var a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([bytes], { type: 'application/pdf' }));
+  a.download = (fold(titulo).replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'inventario') + '-' + new Date().toISOString().slice(0, 10) + '.pdf';
+  document.body.appendChild(a); a.click(); document.body.removeChild(a);
+  toast('PDF gerado.');
+}
+invEl_('inv-pdf').addEventListener('click', function(){
+  var f = invFiltros_();
+  invExportar_(invFiltrar_(invRows_(dashCache), f), invTituloFiltro_(f, dashCache), invDescFiltro_(f));
+});
+invEl_('inv-pdf-tudo').addEventListener('click', function(){
+  invExportar_(invRows_(dashCache), 'Inventário completo do CTE');
+});
+invEl_('inv-csv').addEventListener('click', function(){
+  var rows = invFiltrar_(invRows_(dashCache), invFiltros_());
+  if (!rows.length){ toast('Não há nada para exportar.'); return; }
+  var out = [['Sala', 'Valência / local', 'Nome', 'Tipo', 'Unidade', 'Existência inicial', 'Saldo / quantidade', 'Limite mínimo', 'Estado / notas']];
+  rows.forEach(function(r){
+    if (r.kind === 'item'){
+      var it = r.it;
+      out.push([r.sala, r.cab + (r.ativa ? '' : ' (desativada)'), it.nome, invTipoLabel_(r), unitLabel(it.unidade), it.stockInicial, it.saldo, it.limiteMinimo || '', (r.low ? 'stock baixo' : 'ok') + (it.indisponivel > 0 ? '; ' + it.indisponivel + ' danificado(s)' : '')]);
+    } else {
+      out.push([r.sala, 'Mobiliário', r.m.nome, 'Mobiliário', 'un', '', r.m.quantidade, '', (MOB_LABELS[r.m.estado] || r.m.estado) + (r.m.notas ? ' — ' + r.m.notas : '')]);
+    }
+  });
+  var csv = '\uFEFF' + out.map(function(r){ return r.map(function(v){ return '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"'; }).join(','); }).join('\r\n');
+  var a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
+  a.download = 'inventario-cte-' + new Date().toISOString().slice(0, 10) + '.csv';
+  document.body.appendChild(a); a.click(); document.body.removeChild(a);
+});
+
+/* ---- PDF do inventário (A4 horizontal) ---- */
+function buildInventoryPdf_(rows, meta){
+  meta = meta || {};
+  var PW = 842, PH = 595, M = 36, CW = PW - 2 * M, FOOT = PH - 44;
+  var doc = new PdfDoc_(PW, PH), gen = pdfDate_(new Date().toISOString());
+  var title = meta.titulo || 'Inventário do CTE';
+  var y = 0;
+  function frame(first){
+    doc.addPage();
+    doc.rect(0, 0, PW, first ? 8 : 4, PDF_C.accent);
+    if (first){
+      doc.text(M, 34, 'INVENTÁRIO CTE', { size: 9, bold: true, color: PDF_C.accent });
+      doc.text(M, 58, title, { size: 22, bold: true });
+      doc.text(M, 74, 'CTE — Centro Tecnológico Especializado · AgEÍlhavo', { size: 9, color: PDF_C.soft });
+      doc.text(PW - M, 34, 'Situação em ' + gen, { size: 8.5, color: PDF_C.soft, align: 'right' });
+      return 90;
+    }
+    doc.text(M, 24, 'Inventário CTE — ' + title, { size: 8.5, bold: true, color: PDF_C.soft });
+    doc.text(PW - M, 24, 'Situação em ' + gen, { size: 8, color: PDF_C.soft, align: 'right' });
+    return 36;
+  }
+  function table(cols, data, flags){
+    var tot = cols.reduce(function(s, c){ return s + c[1]; }, 0), k = CW / tot, xs = [], pw = [], acc = M;
+    cols.forEach(function(c){ xs.push(acc); pw.push(c[1] * k); acc += c[1] * k; });
+    var PAD = 5, FS = 8.5, LH = 11;
+    var dir = function(i){ return cols[i][2] === 'right' ? 'right' : 'left'; };
+    var tx = function(i){ return cols[i][2] === 'right' ? xs[i] + pw[i] - PAD : xs[i] + PAD; };
+    function head(){
+      doc.rect(M, y, CW, 18, PDF_C.head);
+      cols.forEach(function(c, i){ doc.text(tx(i), y + 12.5, c[0], { size: 8.5, bold: true, color: '#FFFFFF', align: dir(i) }); });
+      y += 18;
+    }
+    if (y + 50 > FOOT) y = frame(false);
+    head();
+    data.forEach(function(r, idx){
+      var wr = r.map(function(v, i){ return pdfWrap_(v, false, FS, pw[i] - 2 * PAD); });
+      var n = Math.max.apply(null, wr.map(function(a){ return a.length; }));
+      var rh = n * LH + 8;
+      if (y + rh > FOOT){ y = frame(false); head(); }
+      var warn = !!(flags && flags[idx]);
+      if (warn) doc.rect(M, y, CW, rh, '#FCE6EC'); else if (idx % 2) doc.rect(M, y, CW, rh, PDF_C.zebra);
+      wr.forEach(function(lines, i){
+        lines.forEach(function(l, j){
+          doc.text(tx(i), y + 12 + j * LH, l, { size: FS, align: dir(i), color: (warn && i === cols.length - 1) ? PDF_C.danger : undefined });
+        });
+      });
+      doc.line(M, y + rh, M + CW, y + rh, PDF_C.line, 0.4);
+      y += rh;
+    });
+  }
+
+  // agrupar: sala -> grupos (valências e mobiliário)
+  var salas = {}, ordem = [], cabsUn = {}, tot = { itens: 0, mobU: 0, baixo: 0 };
+  rows.forEach(function(r){
+    var k = r.salaId || r.sala;
+    if (!salas[k]){ salas[k] = { nome: r.sala, grupos: {}, ordem: [], itens: 0, mobL: 0, mobU: 0, baixo: 0, cabs: {} }; ordem.push(k); }
+    var s = salas[k], gk = r.kind === 'mob' ? '~mob' : r.cabId;
+    if (!s.grupos[gk]){ s.grupos[gk] = { titulo: r.kind === 'mob' ? 'Mobiliário' : 'Valência: ' + r.cab + (r.ativa ? '' : ' (desativada)'), mob: r.kind === 'mob', rows: [] }; s.ordem.push(gk); }
+    s.grupos[gk].rows.push(r);
+    if (r.kind === 'item'){ s.itens++; tot.itens++; s.cabs[r.cabId] = true; cabsUn[r.cabId] = true; }
+    else { s.mobL++; s.mobU += Number(r.m.quantidade) || 0; tot.mobU += Number(r.m.quantidade) || 0; }
+    if (r.low){ s.baixo++; tot.baixo++; }
+  });
+
+  y = frame(true);
+  if (meta.filtros && meta.filtros.length){
+    doc.text(M, y + 10, 'Filtros: ' + meta.filtros.join(' · '), { size: 8.5, color: PDF_C.soft }); y += 18;
+  }
+  var nCabs = Object.keys(cabsUn).length;
+  var boxes = [['Salas', ordem.length, PDF_C.accent], ['Valências', nCabs, '#4F5BD5'], ['Itens', tot.itens, '#0B6B4F'], ['Mobiliário (un.)', tot.mobU, '#9A5B00'], ['A precisar de atenção', tot.baixo, tot.baixo ? PDF_C.danger : '#434B5E']];
+  var gap = 8, bw = (CW - gap * 4) / 5;
+  boxes.forEach(function(b, i){
+    var bx = M + i * (bw + gap);
+    doc.rect(bx, y, bw, 40, PDF_C.zebra); doc.rect(bx, y, 3, 40, b[2]);
+    doc.text(bx + 12, y + 20, String(b[1]), { size: 16, bold: true, color: b[2] });
+    doc.text(bx + 12, y + 33, b[0], { size: 8, color: PDF_C.soft });
+  });
+  y += 56;
+  if (ordem.length > 1){
+    var linhas = ordem.map(function(k){ var s = salas[k]; return [s.nome, String(Object.keys(s.cabs).length), String(s.itens), String(s.mobL), fmtQty(s.mobU), String(s.baixo)]; });
+    linhas.push(['Total', String(nCabs), String(tot.itens), '', fmtQty(tot.mobU), String(tot.baixo)]);
+    table([['Resumo por sala', 34], ['Valências', 12, 'right'], ['Itens', 12, 'right'], ['Linhas de mobiliário', 16, 'right'], ['Mobiliário (un.)', 14, 'right'], ['Atenção', 12, 'right']], linhas);
+    y += 6;
+  }
+
+  ordem.forEach(function(k, si){
+    var s = salas[k];
+    if (si > 0 || ordem.length > 1 || y + 150 > FOOT) y = frame(false); else y += 14;
+    doc.rect(M, y, CW, 22, '#1B2236');
+    doc.text(M + 10, y + 15, s.nome, { size: 12, bold: true, color: '#FFFFFF' });
+    doc.text(PW - M - 10, y + 15, Object.keys(s.cabs).length + ' valências · ' + s.itens + ' itens · ' + fmtQty(s.mobU) + ' un. de mobiliário', { size: 8.5, color: '#C9D0EC', align: 'right' });
+    y += 32;
+    s.ordem.forEach(function(gk){
+      var g = s.grupos[gk];
+      if (y + 70 > FOOT) y = frame(false);
+      doc.text(M, y + 10, g.titulo + ' (' + g.rows.length + ')', { size: 10, bold: true });
+      y += 16;
+      var flags = g.rows.map(function(r){ return r.low; });
+      if (g.mob){
+        table([['Móvel / equipamento', 40], ['Qtd.', 8, 'right'], ['Estado', 16], ['Notas', 36]],
+          g.rows.map(function(r){ return [r.m.nome, fmtQty(r.m.quantidade), MOB_LABELS[r.m.estado] || r.m.estado, r.m.notas || '']; }), flags);
+      } else {
+        table([['Item', 34], ['Categoria', 13], ['Existência inicial', 14, 'right'], ['Saldo atual', 13, 'right'], ['Limite mín.', 12, 'right'], ['Estado', 20]],
+          g.rows.map(function(r){
+            var it = r.it, u = unitLabel(it.unidade), est = [];
+            if (r.low) est.push('Stock baixo');
+            if (it.indisponivel > 0) est.push(fmtQty(it.indisponivel) + ' danificado(s)');
+            return [it.nome, it.categoria === 'consumivel' ? 'Consumível' : 'Equipamento', fmtQty(it.stockInicial) + ' ' + u, fmtQty(it.saldo) + ' ' + u, it.limiteMinimo > 0 ? fmtQty(it.limiteMinimo) + ' ' + u : '—', est.length ? est.join('; ') : 'OK'];
+          }), flags);
+      }
+      y += 12;
+    });
+  });
+
+  if (y + 80 > FOOT) y = frame(false);
+  y += 30;
+  doc.line(M, y + 30, M + 250, y + 30, PDF_C.soft, 0.6);
+  doc.text(M, y + 43, 'Responsável pelo inventário', { size: 8.5, color: PDF_C.soft });
+  doc.line(PW - M - 250, y + 30, PW - M, y + 30, PDF_C.soft, 0.6);
+  doc.text(PW - M - 250, y + 43, 'Direção', { size: 8.5, color: PDF_C.soft });
+
+  var N = doc.pages.length;
+  doc.pages.forEach(function(pg, i){
+    doc.line(M, PH - 32, PW - M, PH - 32, PDF_C.line, 0.6, pg);
+    doc.text(M, PH - 20, 'Inventário CTE · CTE — Centro Tecnológico Especializado · AgEÍlhavo', { size: 7.5, color: PDF_C.soft }, pg);
+    doc.text(PW - M, PH - 20, 'Página ' + (i + 1) + ' de ' + N, { size: 8, bold: true, color: PDF_C.soft, align: 'right' }, pg);
+  });
+  return doc.build(title + ' - Inventario CTE');
+}
+
 
 var usersState = { limite: 100 };
 function usersFiltrados_(data){
@@ -3360,26 +3773,6 @@ function renderChartsTab(){
 }
 ['chart-period', 'chart-cabinet'].forEach(function(id){ document.getElementById(id).addEventListener('change', renderChartsTab); });
 
-/* ============================================================
-   PESQUISA (valências e itens, no painel)
-   ============================================================ */
-function applyCabsSearch_(){
-  var q = fold(document.getElementById('cabs-search').value).trim();
-  document.querySelectorAll('#cabs-list .cab-block').forEach(function(b){
-    var matchCab = !q || (b.dataset.cab || '').indexOf(q) !== -1;
-    var matchItem = !q || (b.dataset.items || '').indexOf(q) !== -1;
-    b.style.display = (matchCab || matchItem) ? '' : 'none';
-    b.querySelectorAll('[data-item]').forEach(function(r){
-      // se a pesquisa só corresponde a itens, mostra apenas esses itens
-      r.style.display = (!q || matchCab || r.dataset.item.indexOf(q) !== -1) ? '' : 'none';
-    });
-  });
-  document.querySelectorAll('#cabs-list .sala-sec').forEach(function(sec){
-    var vis = Array.prototype.some.call(sec.querySelectorAll('.cab-block'), function(b){ return b.style.display !== 'none'; });
-    sec.style.display = (!q || (sec.dataset.sala || '').indexOf(q) !== -1 || vis) ? '' : 'none';
-  });
-}
-ligarFiltro_(document.getElementById('cabs-search'), applyCabsSearch_);
 
 /* ============================================================
    AUTOMAÇÕES: RESUMO SEMANAL E CÓPIAS DE SEGURANÇA
@@ -3569,7 +3962,7 @@ document.getElementById('nav-collapse').addEventListener('click', function(){
    ============================================================ */
 var SUB_STATE = { admin: {}, prof: {} };
 /* Ao abrir a página, mostra a lista/visão geral em vez do formulário de criação. */
-var SUB_DEFAULT = { 'tab-cabs': 'valencias', 'tab-users': 'lista', 'tab-mob': 'lista', 'tab-pcs': 'lista' };
+var SUB_DEFAULT = { 'tab-cabs': 'geral', 'tab-users': 'lista', 'tab-pcs': 'lista' };
 
 function subSections_(panel){
   return panel ? Array.prototype.filter.call(panel.children, function(el){
@@ -3749,10 +4142,10 @@ var GOTO_PAGES = [
   ['hist', 'Histórico'],
   ['users', 'Utilizadores'],
   ['users', 'Utilizadores · Lista', 'lista'],
-  ['cabs', 'Valências & itens'],
-  ['cabs', 'Valências & itens · Nova sala', 'salas'],
-  ['mob', 'Mobiliário'],
-  ['mob', 'Mobiliário · Lista', 'lista'],
+  ['cabs', 'Inventário'],
+  ['cabs', 'Inventário · Salas e valências', 'salas'],
+  ['cabs', 'Inventário · Adicionar', 'adicionar'],
+  ['cabs', 'Mobiliário (no Inventário)', 'geral'],
   ['pcs', 'Computadores'],
   ['pcs', 'Computadores · Criar', 'criar'],
   ['pcs', 'Computadores · Utilização', 'utilizacao'],
@@ -3774,23 +4167,22 @@ function gotoCandidates_(q){
   if (!f) return out;
   GOTO_PAGES.forEach(function(p){ if (fold(p[1]).indexOf(f) !== -1) out.push({ label: p[1], hint: p[2] ? 'submenu' : 'página', tab: p[0], sub: p[2] || '' }); });
   if (dashCache){
-    dashCache.cabinets.forEach(function(c){ if (fold(c.nome + ' ' + c.sala).indexOf(f) !== -1) out.push({ label: c.nome, hint: c.ativo === false ? 'valência (desativada)' : 'valência', tab: 'cabs', sub: 'valencias', search: c.nome }); });
+    dashCache.cabinets.forEach(function(c){ if (fold(c.nome + ' ' + c.sala).indexOf(f) !== -1) out.push({ label: c.nome, hint: c.ativo === false ? 'valência (desativada)' : 'valência', tab: 'cabs', sub: 'geral', search: c.nome }); });
     dashCache.items.forEach(function(i){
       if (fold(i.nome).indexOf(f) === -1) return;
       var cab = dashCache.cabinets.filter(function(c){ return c.id === i.armarioId; })[0];
-      out.push({ label: i.nome, hint: 'item · ' + (cab ? cab.nome : ''), tab: 'cabs', sub: 'valencias', search: i.nome });
+      out.push({ label: i.nome, hint: 'item · ' + (cab ? cab.nome : ''), tab: 'cabs', sub: 'geral', search: i.nome });
     });
     (dashCache.damaged || []).forEach(function(d){ if (fold(d.itemNome + ' ' + d.nomeUser).indexOf(f) !== -1) out.push({ label: d.itemNome + ' — ' + d.nomeUser, hint: 'danificado', tab: 'dmg', dmg: d.itemNome }); });
-    (dashCache.salas || []).forEach(function(s){ if (fold(s.nome).indexOf(f) !== -1) out.push({ label: s.nome, hint: 'sala', tab: 'cabs', sub: 'valencias', search: s.nome }); });
+    (dashCache.salas || []).forEach(function(s){ if (fold(s.nome).indexOf(f) !== -1) out.push({ label: s.nome, hint: 'sala', tab: 'cabs', sub: 'geral', search: s.nome }); });
     dashCache.users.forEach(function(u){ if (fold(u.nome).indexOf(f) !== -1) out.push({ label: u.nome, hint: 'utilizador', tab: 'users', sub: 'lista' }); });
-    (dashCache.mobiliario || []).forEach(function(m){ if (fold(m.nome + ' ' + m.sala).indexOf(f) !== -1) out.push({ label: m.nome, hint: 'mobiliário · ' + m.sala, tab: 'mob', sub: 'lista', mobq: m.nome }); });
+    (dashCache.mobiliario || []).forEach(function(m){ if (fold(m.nome + ' ' + m.sala).indexOf(f) !== -1) out.push({ label: m.nome, hint: 'mobiliário · ' + m.sala, tab: 'cabs', sub: 'geral', search: m.nome }); });
   }
   return out.slice(0, 8);
 }
 function gotoPick_(c){
   goTab_(c.tab, c.sub);
-  if (c.search){ var s = document.getElementById('cabs-search'); s.value = c.search; s.dispatchEvent(new Event('input')); }
-  if (c.mobq){ var mq = document.getElementById('mob-search'); mq.value = c.mobq; mq.dispatchEvent(new Event('input')); }
+  if (c.search) invIr_({ q: c.search });
   if (c.dmg){ document.getElementById('dmg-filter-estado').value = ''; var d = document.getElementById('dmg-search'); d.value = c.dmg; d.dispatchEvent(new Event('input')); }
   var inp = document.getElementById('goto-input'); inp.value = ''; document.getElementById('goto-results').classList.add('hidden'); inp.blur();
 }
@@ -5203,100 +5595,11 @@ function fillSalaSelect_(sel, salas, firstLabel){
   if (prev && salas.some(function(s){ return s.id === prev; })) sel.value = prev;
 }
 function renderMobTab_(){
-  if (!dashCache) return;
-  var list = dashCache.mobiliario || [];
-  var salas = (dashCache.salas || []).slice().sort(function(x, y){ return fold(x.nome).localeCompare(fold(y.nome)); });
+  var salas = invSalas_(dashCache);
   fillSalaSelect_(document.getElementById('mob-sala'), salas, '');
-  var fs = document.getElementById('mob-filter-sala');
-  fillSalaSelect_(fs, salas, 'Todas');
   document.getElementById('mob-add').disabled = !salas.length;
   var err = document.getElementById('mob-error');
-  if (!salas.length) err.textContent = 'Ainda não há salas. Cria primeiro uma sala em "Valências & itens".'; else if (/Cria primeiro/.test(err.textContent)) err.textContent = '';
-
-  var q = fold(document.getElementById('mob-search').value).trim();
-  var fSala = fs.value, fEst = document.getElementById('mob-filter-estado').value;
-  var rows = list.filter(function(m){
-    if (fSala && m.salaId !== fSala) return false;
-    if (fEst && m.estado !== fEst) return false;
-    if (q && fold(m.nome + ' ' + m.sala + ' ' + (m.notas || '')).indexOf(q) === -1) return false;
-    return true;
-  }).sort(function(x, y){ return fold(x.sala).localeCompare(fold(y.sala)) || fold(x.nome).localeCompare(fold(y.nome)); });
-  var units = rows.reduce(function(t, m){ return t + (Number(m.quantidade) || 0); }, 0);
-  var nSalas = {}; rows.forEach(function(m){ nSalas[m.salaId] = true; });
-  var maus = rows.filter(function(m){ return m.estado === 'mau'; }).length;
-  var ns = Object.keys(nSalas).length;
-  document.getElementById('mob-summary').textContent = rows.length + ' linha' + (rows.length === 1 ? '' : 's') + ' · ' + fmtQty(units) + ' unidades · ' + ns + ' sala' + (ns === 1 ? '' : 's') + (maus ? ' · ' + maus + ' a substituir' : '');
-
-  var tbody = document.querySelector('#mob-table tbody'); tbody.innerHTML = '';
-  if (!rows.length){
-    var tr0 = document.createElement('tr'), td0 = document.createElement('td');
-    td0.colSpan = 5; td0.className = 'muted'; td0.textContent = list.length ? 'Sem resultados com estes filtros.' : 'Ainda não há mobiliário registado.';
-    tr0.appendChild(td0); tbody.appendChild(tr0); return;
-  }
-  var lastSala = null;
-  rows.forEach(function(m){
-    if (m.salaId !== lastSala){
-      lastSala = m.salaId;
-      var inSala = rows.filter(function(x){ return x.salaId === m.salaId; });
-      var hr = document.createElement('tr'); hr.className = 'mob-sala-row';
-      var hd = document.createElement('td'); hd.colSpan = 5;
-      hd.textContent = '🏫 ' + m.sala + ' — ' + inSala.length + ' linha' + (inSala.length === 1 ? '' : 's') + ' · ' + fmtQty(inSala.reduce(function(t, x){ return t + (Number(x.quantidade) || 0); }, 0)) + ' unidades';
-      hr.appendChild(hd); tbody.appendChild(hr);
-    }
-    var tr = document.createElement('tr');
-    tr.innerHTML = '<td></td><td></td><td></td><td></td><td></td>';
-    if (m.estado === 'mau') tr.className = 'low';
-    tr.children[0].textContent = m.nome;
-    tr.children[1].textContent = fmtQty(m.quantidade);
-    tr.children[2].textContent = MOB_LABELS[m.estado] || m.estado;
-    tr.children[3].textContent = m.notas || '—'; tr.children[3].style.cssText = 'max-width:260px;white-space:normal';
-
-    // Todos os campos (quantidade e estado incluídos) editam-se na janela de detalhes.
-    var ac = tableActionsCell_(tr, 4);
-    ac.appendChild(rowModalBtn_({
-      kicker: 'Inventário fixo · ' + m.sala,
-      title: m.nome,
-      subtitle: fmtQty(m.quantidade) + ' unidade' + (Number(m.quantidade) === 1 ? '' : 's') + ' · ' + (MOB_LABELS[m.estado] || m.estado),
-      details: [
-        { label: 'Sala', value: m.sala, wide: true },
-        { label: 'Móvel / equipamento', value: m.nome, wide: true },
-        { label: 'Quantidade', value: fmtQty(m.quantidade) },
-        { label: 'Estado', value: MOB_LABELS[m.estado] || m.estado },
-        { label: 'Registado em', value: m.criadoEm ? fmtDateTime(m.criadoEm) : '' },
-        { label: 'Notas', value: m.notas || '—', wide: true }
-      ],
-      fields: [
-        { key: 'salaId', label: 'Sala', type: 'select', value: m.salaId,
-          options: ((dashCache.salas || []).slice().sort(function(x, y){ return fold(x.nome).localeCompare(fold(y.nome)); })).map(function(s){ return { value: s.id, label: s.nome }; }) },
-        { key: 'nome', label: 'Móvel / equipamento', type: 'text', value: m.nome, maxlength: 150 },
-        { key: 'quantidade', label: 'Quantidade', type: 'number', value: m.quantidade, min: 1, step: 1 },
-        { key: 'estado', label: 'Estado', type: 'select', value: m.estado,
-          options: Object.keys(MOB_LABELS).map(function(k){ return { value: k, label: MOB_LABELS[k] }; }) },
-        { key: 'notas', label: 'Notas', type: 'textarea', value: m.notas || '', maxlength: 300 }
-      ],
-      onSave: function(v, fail){
-        var sala = ((dashCache.salas || []) || []).filter(function(s){ return s.id === v.salaId; })[0];
-        var nome = String(v.nome || '').trim();
-        var qtd = Math.floor(Number(v.quantidade));
-        if (!sala){ fail('Escolhe a sala.'); return; }
-        if (!nome){ fail('O nome não pode ficar vazio.'); return; }
-        if (!qtd || qtd < 1){ fail('Indica uma quantidade válida.'); return; }
-        var mudouSala = sala.id !== m.salaId;
-        m.salaId = sala.id; m.sala = sala.nome; m.nome = nome; m.quantidade = qtd; m.estado = v.estado; m.notas = String(v.notas || '').trim();
-        closeRowModal_();
-        renderAllAdminTabs();
-        toast(mudouSala ? 'Movido para ' + sala.nome + '.' : 'Guardado.');
-        mobSave_(m);
-      }
-    }, true));
-    ac.appendChild(actBtn_('✕', 'Eliminar móvel', 'danger', function(){
-      if (!confirm('Eliminar "' + m.nome + '" (' + m.sala + ')?')) return;
-      dashCache.mobiliario = dashCache.mobiliario.filter(function(x){ return x.id !== m.id; });
-      renderAllAdminTabs(); toast('Eliminado.');
-      bgRun_('api_adminMobDelete', adminState.token, [m.id]);
-    }));
-    tbody.appendChild(tr);
-  });
+  if (!salas.length) err.textContent = 'Ainda não há salas. Cria primeiro uma sala em "Salas e valências".'; else if (/Cria primeiro/.test(err.textContent)) err.textContent = '';
 }
 
 document.getElementById('mob-add').addEventListener('click', function(){
@@ -5305,7 +5608,7 @@ document.getElementById('mob-add').addEventListener('click', function(){
   var qty = Math.floor(Number(document.getElementById('mob-qty').value));
   var est = document.getElementById('mob-estado').value, notas = document.getElementById('mob-notas').value.trim();
   var sala = (dashCache.salas || []).filter(function(s){ return s.id === salaId; })[0];
-  if (!sala){ err.textContent = 'Escolhe a sala (cria-a primeiro em "Valências & itens").'; return; }
+  if (!sala){ err.textContent = 'Escolhe a sala (cria-a primeiro em "Inventário").'; return; }
   if (!nome){ err.textContent = 'Escreve o nome do móvel.'; return; }
   if (!qty || qty < 1){ err.textContent = 'Indica uma quantidade válida.'; return; }
   var id = newClientId_();
@@ -5315,22 +5618,6 @@ document.getElementById('mob-add').addEventListener('click', function(){
   renderAllAdminTabs(); toast('Adicionado a ' + sala.nome + '.');
   bgRun_('api_adminMobCreate', adminState.token, sala.id, nome, qty, est, notas, id);
 });
-['mob-search', 'mob-filter-sala', 'mob-filter-estado'].forEach(function(id){
-  ligarFiltro_(document.getElementById(id), renderMobTab_);
-});
-document.getElementById('mob-csv').addEventListener('click', function(){
-  var list = (dashCache && dashCache.mobiliario) || [];
-  if (!list.length){ toast('Não há nada para exportar.'); return; }
-  var out = [['Sala', 'Móvel / equipamento', 'Quantidade', 'Estado', 'Notas']];
-  list.slice().sort(function(x, y){ return fold(x.sala).localeCompare(fold(y.sala)) || fold(x.nome).localeCompare(fold(y.nome)); })
-    .forEach(function(m){ out.push([m.sala, m.nome, m.quantidade, MOB_LABELS[m.estado] || m.estado, m.notas || '']); });
-  var csv = '\uFEFF' + out.map(function(r){ return r.map(function(v){ return '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"'; }).join(','); }).join('\r\n');
-  var el = document.createElement('a');
-  el.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
-  el.download = 'mobiliario-cte.csv';
-  document.body.appendChild(el); el.click(); document.body.removeChild(el);
-});
-
 /* ============================================================
    COMPUTADORES — postos de trabalho e etiquetas QR (Fase 3)
    ============================================================ */
@@ -5712,7 +5999,7 @@ document.getElementById('pc-mesa-gerar').addEventListener('click', function(){
   var err = document.getElementById('pc-mesa-error'); err.textContent = '';
   var salaId = document.getElementById('pc-mesa-sala').value;
   var sala = ((dashCache && dashCache.salas) || []).filter(function(s){ return s.id === salaId; })[0];
-  if (!sala){ err.textContent = 'Escolhe a sala (cria-a primeiro em “Valências & itens”).'; return; }
+  if (!sala){ err.textContent = 'Escolhe a sala (cria-a primeiro em “Inventário”).'; return; }
   var url = pcUrlSala_(sala.id);
   var box = document.getElementById('pc-mesa-box');
   box.classList.add('open');

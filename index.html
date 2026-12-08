@@ -1057,8 +1057,7 @@
         <div class="nav-group">Comunicação</div>
       <button class="tab-btn" data-tab="comunicados" data-label="Comunicados por e-mail" title="Comunicados por e-mail" aria-label="Comunicados por e-mail"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3.5 6.5 12 13l8.5-6.5"/></svg><span class="lbl">Comunicados por e-mail</span></button>
         <div class="nav-group">Sistema</div>
-      <button class="tab-btn" data-tab="cabs" data-label="Valências & itens" title="Valências & itens" aria-label="Valências & itens"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg><span class="lbl">Valências & itens</span></button>
-      <button class="tab-btn" data-tab="mob" data-label="Mobiliário" title="Mobiliário" aria-label="Mobiliário"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h14v6H5z"/><path d="M4 10h16v4H4z"/><path d="M6 14v6M18 14v6"/></svg><span class="lbl">Mobiliário</span></button>
+      <button class="tab-btn" data-tab="cabs" data-label="Inventário" title="Inventário" aria-label="Inventário"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg><span class="lbl">Inventário</span></button>
       <button class="tab-btn" data-tab="pcs" data-label="Computadores" title="Computadores" aria-label="Computadores"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8"/><path d="M12 16v4"/></svg><span class="lbl">Computadores</span></button>
       <button class="tab-btn" data-tab="charts" data-label="Gráficos" title="Gráficos" aria-label="Gráficos"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V4"/><path d="M4 20h16"/><rect x="8" y="12" width="3" height="5"/><rect x="13" y="8" width="3" height="9"/><rect x="18" y="14" width="2" height="3"/></svg><span class="lbl">Gráficos</span></button>
       <button class="tab-btn" data-tab="settings" data-label="Definições" title="Definições" aria-label="Definições"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h10"/><path d="M18 7h2"/><circle cx="16" cy="7" r="2"/><path d="M4 17h2"/><path d="M10 17h10"/><circle cx="8" cy="17" r="2"/></svg><span class="lbl">Definições</span><em class="cnt hidden" id="cnt-settings"></em></button>
@@ -1095,18 +1094,89 @@
     </div>
 
     <div class="panel" id="tab-cabs">
-      <div class="card" data-sub="salas" data-sub-label="Nova sala">
-        <span class="tag">1.º passo</span>
+      <div class="card" data-sub="geral" data-sub-label="Inventário">
+        <span class="tag">material e mobiliário</span>
+        <h2>Inventário do CTE</h2>
+        <p class="muted">Tudo num só sítio. Filtra por sala, valência ou tipo. Os PDF e o CSV seguem o filtro.</p>
+        <div class="grid3">
+          <div><label for="inv-search">Pesquisar</label><input type="text" id="inv-search" placeholder="Nome, valência ou sala…" autocomplete="off"></div>
+          <div><label for="inv-sala">Sala</label><select id="inv-sala"></select></div>
+          <div><label for="inv-cab">Valência</label><select id="inv-cab"></select></div>
+        </div>
+        <div class="grid3">
+          <div><label for="inv-tipo">Tipo</label><select id="inv-tipo"><option value="">Tudo</option><option value="consumivel">Consumíveis</option><option value="equipamento">Equipamento</option><option value="mobiliario">Mobiliário</option></select></div>
+          <div><label>&nbsp;</label><label style="display:flex;align-items:center;gap:6px;font-weight:400;text-transform:none;font-size:13px;margin-top:9px"><input type="checkbox" id="inv-baixo" style="width:auto"> Só stock baixo / a substituir</label></div>
+        </div>
+        <div class="muted" id="inv-summary" style="margin-top:8px"></div>
+        <div class="inv-bar">
+          <button class="btn" id="inv-pdf" type="button">📄 PDF (o que está filtrado)</button>
+          <button class="btn secondary" id="inv-pdf-tudo" type="button">📄 PDF de todo o inventário</button>
+          <button class="btn secondary" id="inv-csv" type="button">⬇ CSV (filtrado)</button>
+        </div>
+        <div class="table-wrap"><table id="inv-table"><thead><tr><th>Sala</th><th>Valência / local</th><th>Nome</th><th>Tipo</th><th>Quantidade</th><th>Estado</th><th aria-label="Ações"></th></tr></thead><tbody></tbody></table></div>
+      </div>
+
+      <div class="card" data-sub="salas" data-sub-label="Salas e valências">
+        <span class="tag">estrutura</span>
         <h2>Criar sala</h2>
-        <p class="muted">Tudo começa pela sala. Depois de a criares, aparece abaixo e é lá que crias as valências (os armários, com o material) e, na página Mobiliário, os móveis.</p>
+        <p class="muted">Cada sala tem as suas valências (armários, com o material) e o seu mobiliário.</p>
         <div class="qty-row"><input type="text" id="sal-name" maxlength="100" placeholder="ex.: Sala CTE 2" autocomplete="off"><button class="btn" id="sal-create" type="button">Criar sala</button></div>
         <div class="error" id="sal-error"></div>
       </div>
-      <div class="card" data-sub="valencias" data-sub-label="Valências" style="padding:14px 18px">
-        <label style="margin-top:0">Pesquisar valências e itens</label>
-        <input type="text" id="cabs-search" placeholder="🔍 Nome da valência, sala ou item…" autocomplete="off">
+      <div id="inv-salas" data-sub="salas"></div>
+
+      <div class="card" data-sub="adicionar" data-sub-label="Adicionar">
+        <span class="tag">novo item</span>
+        <h2>Adicionar item</h2>
+        <div class="grid2">
+          <div><label for="add-sala">Sala</label><select id="add-sala"></select></div>
+          <div><label for="add-cab">Valência</label><select id="add-cab"></select></div>
+        </div>
+        <div class="grid3">
+          <div><label for="add-nome">Nome</label><input type="text" id="add-nome" maxlength="150" placeholder="ex.: Filamento PLA" autocomplete="off"></div>
+          <div><label for="add-cat">Categoria</label><select id="add-cat"><option value="consumivel">Consumível</option><option value="equipamento">Equipamento</option></select></div>
+          <div><label for="add-unit">Unidade</label><select id="add-unit"><option value="g">Gramas (g)</option><option value="ml">Mililitros (ml)</option><option value="un">Unidades (un)</option></select></div>
+        </div>
+        <div class="grid2">
+          <div><label for="add-qty">Existência inicial</label><input type="number" id="add-qty" min="0" step="any"></div>
+          <div><label for="add-limite">Limite mínimo (opcional)</label><input type="number" id="add-limite" min="0" step="any" placeholder="ex.: 100"></div>
+        </div>
+        <button class="btn" id="add-btn" type="button">Adicionar item</button>
+        <div class="error" id="add-error"></div>
       </div>
-      <div id="cabs-list" data-sub="valencias"></div>
+      <div class="card" data-sub="adicionar">
+        <span class="tag">só administração</span>
+        <h2>Adicionar mobiliário</h2>
+        <p class="muted">Móveis, cadeiras, mesas e outro equipamento fixo. Não se requisita e não aparece no quiosque.</p>
+        <div class="grid3">
+          <div><label>Sala</label><select id="mob-sala"></select></div>
+          <div><label>Móvel / equipamento</label><input type="text" id="mob-nome" maxlength="150" placeholder="ex.: Cadeira de escritório"></div>
+          <div><label>Quantidade</label><input type="number" id="mob-qty" min="1" step="1" value="1"></div>
+        </div>
+        <div class="grid2">
+          <div><label>Estado</label><select id="mob-estado"><option value="bom">Bom</option><option value="razoavel">Razoável</option><option value="mau">Mau / a substituir</option></select></div>
+          <div><label>Notas (opcional)</label><input type="text" id="mob-notas" maxlength="300" placeholder="ex.: 2 com o assento rasgado"></div>
+        </div>
+        <button class="btn" id="mob-add" type="button">Adicionar</button>
+        <div class="error" id="mob-error"></div>
+      </div>
+      <details class="card inv-adv" data-sub="adicionar">
+        <summary>Opções avançadas</summary>
+        <h2 style="margin-top:12px">Adicionar itens em massa</h2>
+        <p class="muted">Uma linha por item: <b>nome; categoria; unidade; existência; limite</b>. Categoria = consumível ou equipamento. Unidade = g, ml ou un (equipamento é sempre un; vazio = un). O limite é opcional. Se não escolheres a valência, a 1.ª coluna de cada linha é o nome da valência. Também funciona a copiar colunas de uma folha de cálculo. Máximo 500 linhas.</p>
+        <div class="grid2">
+          <div><label for="bulk-sala">Sala</label><select id="bulk-sala"></select></div>
+          <div><label for="bulk-cab">Valência</label><select id="bulk-cab"></select></div>
+        </div>
+        <textarea id="bulk-text" rows="8" placeholder="Filamento PLA branco; consumível; g; 5000; 1000&#10;Impressora 3D; equipamento; un; 4"></textarea>
+        <button class="btn secondary" id="bulk-preview" type="button">Pré-visualizar</button>
+        <div class="error" id="bulk-error"></div>
+        <div id="bulk-box" class="hidden">
+          <div class="table-wrap"><table id="bulk-table"><thead><tr><th>Valência</th><th>Nome</th><th>Categoria</th><th>Unidade</th><th>Existência</th><th>Limite</th><th>Estado</th></tr></thead><tbody></tbody></table></div>
+          <button class="btn" id="bulk-go" type="button">Importar</button>
+        </div>
+        <div class="muted" id="bulk-result" style="margin-top:8px"></div>
+      </details>
     </div>
 
     <div class="panel" id="tab-users">
@@ -1282,37 +1352,6 @@
           <div><label>&nbsp;</label><div id="dmg-summary" class="muted" style="margin-top:10px"></div></div>
         </div>
         <div class="table-wrap"><table id="dmg-table"><thead><tr><th>Data</th><th>Valência</th><th>Item</th><th>Qtd.</th><th>Devolvido por</th><th>Funcional?</th><th>Dano / o que aconteceu</th><th>Estado</th><th>Nota</th><th aria-label="Ações"></th></tr></thead><tbody></tbody></table></div>
-      </div>
-    </div>
-
-    <div class="panel" id="tab-mob">
-      <div class="card" data-sub="adicionar" data-sub-label="Adicionar">
-        <span class="tag">só administração</span>
-        <h2>Mobiliário e equipamento fixo</h2>
-        <p class="muted">Móveis, cadeiras, mesas e outro equipamento que está nas salas e não se requisita. Só tu vês esta página: não aparece no quiosque nem na área do professor.</p>
-        <div class="grid3">
-          <div><label>Sala</label><select id="mob-sala"></select></div>
-          <div><label>Móvel / equipamento</label><input type="text" id="mob-nome" maxlength="150" placeholder="ex.: Cadeira de escritório"></div>
-          <div><label>Quantidade</label><input type="number" id="mob-qty" min="1" step="1" value="1"></div>
-        </div>
-        <div class="grid2">
-          <div><label>Estado</label><select id="mob-estado"><option value="bom">Bom</option><option value="razoavel">Razoável</option><option value="mau">Mau / a substituir</option></select></div>
-          <div><label>Notas (opcional)</label><input type="text" id="mob-notas" maxlength="300" placeholder="ex.: 2 com o assento rasgado"></div>
-        </div>
-        <button class="btn" id="mob-add" type="button">Adicionar</button>
-        <div class="error" id="mob-error"></div>
-      </div>
-      <div class="card" data-sub="lista" data-sub-label="Lista">
-        <span class="tag">inventário fixo</span>
-        <h2>Lista</h2>
-        <div class="grid3">
-          <div><label>Pesquisar</label><input type="text" id="mob-search" placeholder="Móvel, sala ou nota…" autocomplete="off"></div>
-          <div><label>Sala</label><select id="mob-filter-sala"><option value="">Todas</option></select></div>
-          <div><label>Estado</label><select id="mob-filter-estado"><option value="">Todos</option><option value="bom">Bom</option><option value="razoavel">Razoável</option><option value="mau">Mau / a substituir</option></select></div>
-        </div>
-        <div class="muted" id="mob-summary" style="margin-top:8px"></div>
-        <button class="btn secondary" id="mob-csv" type="button">⬇ Exportar CSV</button>
-        <div class="table-wrap"><table id="mob-table"><thead><tr><th scope="col">Móvel / equipamento</th><th scope="col">Qtd.</th><th scope="col">Estado</th><th scope="col">Notas</th><th scope="col" aria-label="Ações"></th></tr></thead><tbody></tbody></table></div>
       </div>
     </div>
 
@@ -1515,7 +1554,7 @@
         <button class="btn secondary" id="settings-notify-test" type="button">✉️ Guardar e enviar email de teste</button>
         <div class="error" id="settings-notify-error"></div>
         <div id="settings-notify-test-result" style="margin-top:8px;font-size:13px"></div>
-        <p class="muted">O limite mínimo que despoleta o aviso de stock baixo define-se por item, na aba "Valências &amp; itens". Usa o botão de teste para confirmar que os emails chegam — se algum falhar, o motivo aparece aqui e no registo abaixo.</p>
+        <p class="muted">O limite mínimo que despoleta o aviso de stock baixo define-se por item, na aba "Inventário". Usa o botão de teste para confirmar que os emails chegam — se algum falhar, o motivo aparece aqui e no registo abaixo.</p>
       </div>
 
       <div class="card" style="margin-top:14px" data-sub="modelos" data-sub-label="Modelos do PIN">
