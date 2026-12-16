@@ -129,3 +129,32 @@
     });
   }).observe(document.body, { childList: true, subtree: true, characterData: true });
 })();
+
+/* Tabelas no telemóvel: copia o título de cada coluna para o atributo data-label
+ * de cada célula, para o CSS mostrar cada linha como um cartão com etiquetas. */
+(function () {
+  var timer = null;
+  function rotular() {
+    var tabs = document.querySelectorAll('.table-wrap table');
+    for (var t = 0; t < tabs.length; t++) {
+      var tab = tabs[t], ths = tab.querySelectorAll('thead th'), nomes = [];
+      for (var h = 0; h < ths.length; h++) {
+        var th = ths[h];
+        nomes.push(th.querySelector('input') ? '' : (th.getAttribute('aria-label') || th.textContent || '').trim());
+      }
+      var rows = tab.querySelectorAll('tbody tr');
+      for (var r = 0; r < rows.length; r++) {
+        var tr = rows[r];
+        if (tr.getAttribute('data-lbl') === '1') continue;
+        var tds = tr.children;
+        if (tds.length === nomes.length) {
+          for (var c = 0; c < tds.length; c++) tds[c].setAttribute('data-label', nomes[c]);
+        }
+        tr.setAttribute('data-lbl', '1');
+      }
+    }
+  }
+  function agendar() { clearTimeout(timer); timer = setTimeout(rotular, 30); }
+  new MutationObserver(agendar).observe(document.body, { childList: true, subtree: true });
+  agendar();
+})();
