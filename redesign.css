@@ -167,3 +167,78 @@ input:focus,select:focus,textarea:focus{border-color:var(--mint); box-shadow:0 0
 .inv-bar .btn{margin-top:0}
 .inv-adv summary{cursor:pointer;color:var(--ink-faint);font-size:13px}
 .inv-adv[open] summary{margin-bottom:4px}
+
+/* ===== Telemóvel (≤760px): navegação e aspeto geral ===== */
+@media (max-width:760px){
+  html{-webkit-text-size-adjust:100%}
+  input,select,textarea{font-size:16px}               /* evita o zoom automático do iOS */
+  .btn{min-height:44px}
+  .act{min-width:36px;height:36px}
+
+  /* barra inferior: ícone + texto, deslizante, indicador no separador ativo */
+  .shell .sidenav{
+    height:auto;gap:0;padding:4px 6px calc(4px + env(safe-area-inset-bottom,0px));
+    border-top:1px solid rgba(255,255,255,.1);
+    scroll-snap-type:x proximity;scrollbar-width:none;-webkit-overflow-scrolling:touch;
+  }
+  .shell .sidenav::-webkit-scrollbar{display:none}
+  .shell .sidenav .tab-btn,
+  .shell .sidenav .nav-btn,
+  .shell .sidenav .theme-toggle.in-menu{
+    flex-direction:column;justify-content:center;gap:3px;min-width:68px;height:56px;
+    padding:6px 4px;border-radius:12px;scroll-snap-align:center;
+  }
+  .shell .sidenav .ic{width:22px;height:22px}
+  .shell.collapsed .sidenav .lbl,
+  .shell .sidenav .lbl{
+    display:block !important;font-size:10.5px;line-height:1.1;max-width:64px;
+    overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+  }
+  .shell .sidenav .tab-btn.active{background:rgba(255,255,255,.14)}
+  .shell .sidenav .tab-btn.active::before{
+    content:"";position:absolute;top:0;left:24%;right:24%;height:3px;
+    border-radius:0 0 3px 3px;background:#8C97FF;
+  }
+  .shell .sidenav .cnt{top:2px;right:8px;margin:0}
+
+  /* conteúdo */
+  .content{padding:0 12px 104px}
+  .topbar{
+    margin:0 -12px 14px;gap:8px;flex-wrap:wrap;
+    padding:calc(12px + env(safe-area-inset-top,0px)) 12px 12px;
+  }
+  .topbar h1{font-size:20px;width:100%}
+  .goto{width:100%}
+  .goto input{height:44px}
+  .panel.active{gap:12px}
+  .card{padding:16px 14px;border-radius:12px}
+
+  /* submenus: de ponta a ponta, deslizantes */
+  .submenu{
+    width:auto;max-width:none;margin:0 -12px 12px;padding:6px 12px;border-radius:0;
+    border-left:0;border-right:0;scrollbar-width:none;scroll-snap-type:x proximity;
+  }
+  .submenu::-webkit-scrollbar{display:none}
+  .submenu-btn{min-height:40px;scroll-snap-align:center}
+
+  /* Início: 2 cartões por linha */
+  .home-grid{grid-template-columns:repeat(2,1fr);gap:10px}
+  .home-tile{padding:14px 10px 12px 22px}
+  .home-tile::before{left:10px;top:14px;bottom:14px}
+  .home-tile::after{display:none}
+  .home-tile .n{font-size:26px}
+  .home-tile b{font-size:13.5px}
+  .home-tile small{font-size:12px}
+
+  /* tabelas: largura total, ações sempre à vista */
+  .table-wrap{margin-left:-14px;margin-right:-14px;border-radius:0;-webkit-overflow-scrolling:touch}
+  .table-wrap th,.table-wrap td{padding:10px 8px;font-size:13px}
+  .table-wrap td.act-cell{
+    position:sticky;right:0;z-index:1;background:var(--surface);
+    box-shadow:-8px 0 8px -8px rgba(27,34,54,.3);
+  }
+
+  /* flutuantes acima da barra */
+  #bug-fab{bottom:calc(72px + env(safe-area-inset-bottom,0px))}
+  .toast{bottom:calc(80px + env(safe-area-inset-bottom,0px))}
+}
