@@ -242,3 +242,43 @@ input:focus,select:focus,textarea:focus{border-color:var(--mint); box-shadow:0 0
   #bug-fab{bottom:calc(72px + env(safe-area-inset-bottom,0px))}
   .toast{bottom:calc(80px + env(safe-area-inset-bottom,0px))}
 }
+
+/* ===== Tabelas no telemóvel: cada linha vira um cartão ===== */
+@media (max-width:760px){
+  .table-wrap{margin:10px 0 0;border-radius:0;overflow:visible}
+  .table-wrap table,.table-wrap tbody,.table-wrap tr,.table-wrap td{display:block;width:auto}
+  .table-wrap thead{display:none}
+  .table-wrap tbody tr{
+    background:var(--surface-2);border:1px solid var(--border);border-radius:12px;
+    padding:8px 12px;margin:0 0 10px;
+  }
+  .table-wrap tbody tr.low{
+    background:color-mix(in srgb,var(--danger) 6%,var(--surface));
+    border-color:color-mix(in srgb,var(--danger) 35%,var(--border));
+  }
+  .table-wrap tbody tr.new-user{background:color-mix(in srgb,var(--mint) 7%,var(--surface))}
+  .table-wrap tbody tr td,
+  .table-wrap tbody tr:hover td,
+  .table-wrap tbody tr:nth-child(even) td{background:transparent !important}
+  .table-wrap td{
+    display:flex;justify-content:space-between;align-items:flex-start;gap:14px;
+    padding:6px 0;border:0;text-align:right;font-size:13.5px;line-height:1.35;
+    max-width:none !important;width:auto !important;white-space:normal !important;overflow-wrap:anywhere;
+  }
+  .table-wrap td::before{
+    content:attr(data-label);flex:none;max-width:42%;text-align:left;
+    color:var(--ink-faint);font-size:12px;font-weight:500;
+  }
+  .table-wrap td[data-label=""]{justify-content:flex-start;text-align:left}
+  .table-wrap td[data-label=""]::before,
+  .table-wrap td:not([data-label])::before{display:none}
+  .table-wrap td[colspan]{display:block;text-align:center}
+  .table-wrap td.act-cell{
+    position:static;box-shadow:none;justify-content:flex-end;
+    margin-top:6px;padding-top:10px;border-top:1px solid var(--border);
+  }
+  .table-wrap td.act-cell::before{display:none}
+  .table-wrap .table-actions{flex-wrap:wrap;gap:8px}
+  .table-wrap .act{min-width:40px;height:40px;font-size:15px}
+  .table-wrap tr.pc-qrow{padding:0;border:0;background:transparent}
+}
