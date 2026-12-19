@@ -3,36 +3,37 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<script>(function(){var t="light";try{t=localStorage.getItem("cte-theme")||(window.matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light");}catch(e){}document.documentElement.setAttribute("data-theme",t==="dark"?"dark":"light");})();</script>
 <title>Condições de utilização — Inventário CTE</title>
-<meta name="theme-color" content="#1D4ED8">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
-<style>
-  :root{--bg:#F8F9FB;--surface:#fff;--ink:#0F172A;--soft:#475569;--line:#E5E7EE;--accent:#1D4ED8;color-scheme:light dark}
-  @media (prefers-color-scheme:dark){:root{--bg:#0B0F17;--surface:#121826;--ink:#F1F5F9;--soft:#B3C0D1;--line:#232D42;--accent:#60A5FA}}
-  *{box-sizing:border-box}
-  body{margin:0;background:var(--bg);color:var(--ink);font:15.5px/1.65 "Plus Jakarta Sans",-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;-webkit-font-smoothing:antialiased}
-  main{max-width:760px;margin:0 auto;padding:36px 16px 64px}
-  .card{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:32px 28px;box-shadow:0 1px 3px rgba(15,23,42,.05)}
-  h1{font-size:26px;font-weight:700;letter-spacing:-0.03em;margin:12px 0 4px}
-  h2{font-size:17px;font-weight:700;letter-spacing:-0.02em;margin:28px 0 8px;color:var(--accent)}
-  p,li{color:var(--soft);font-size:15px}
-  ul{padding-left:20px}
-  a{color:var(--accent);text-decoration:none;border-bottom:1px solid color-mix(in srgb,var(--accent) 30%,transparent)}
-  a:hover{border-bottom-color:var(--accent)}
-  .muted{font-size:13px}
-</style>
+<link rel="stylesheet" href="redesign.css">
 </head>
 <body>
-<main>
-<div class="card">
+<header class="lp-nav">
+  <div class="lp-nav-inner">
+    <a class="lp-brand" href="./">
+      <img src="logo-cte.svg" width="28" height="28" alt="">
+      <span>Inventário CTE</span>
+    </a>
+    <nav class="lp-links" aria-label="Navegação principal">
+      <a href="./">Início</a>
+      <a href="termos.html">Termos</a>
+      <a href="privacidade.html">Privacidade</a>
+    </nav>
+    <button id="theme-toggle" class="btn secondary" aria-label="Mudar tema" title="Mudar tema">Tema</button>
+  </div>
+</header>
+
+<main class="legal-main">
+<div class="card legal-card">
   <p><a href="./">← Voltar ao Inventário CTE</a></p>
   <h1>Condições de utilização</h1>
-  <p class="muted">Inventário CTE · CTE — Centro Tecnológico Especializado · AgEÍlhavo<br>Última atualização: 06/12/2026</p>
+  <p class="muted">Inventário CTE · CTE — Centro Tecnológico Especializado · AgEÍlhavo<br>Última atualização: 19/12/2026</p>
 
   <h2>1. O que é</h2>
-  <p>O Inventário CTE é um serviço interno e gratuito de Escola Secundária Dr. João Carlos Celestino Gomes, 600 076 105, Rua da Escola Secundária, 3830-135 Ílhavo, para controlar o material do CTE: requisições, devoluções, consumos, reservas, computadores e salas. Não é um serviço comercial: não há compras, pagamentos nem reembolsos.</p>
+  <p>O Inventário CTE é um serviço interno e gratuito da Escola Secundária Dr. João Carlos Celestino Gomes, NIPC 600 076 105, Rua da Escola Secundária, 3830-135 Ílhavo, para controlar o material do CTE: requisições, devoluções, consumos, reservas, computadores e salas. Não é um serviço comercial: não há compras, pagamentos nem reembolsos.</p>
 
   <h2>2. Quem pode usar</h2>
   <p>Alunos, professores, coordenadores júnior e coordenação do CTE a quem a administração criou um acesso. O acesso é feito com um PIN pessoal.</p>
@@ -59,12 +60,31 @@
   <p>O tratamento de dados pessoais está descrito na <a href="privacidade.html">Política de privacidade e de cookies</a>.</p>
 
   <h2>8. Problemas e contactos</h2>
-  <p>Use o botão «Reportar bug» ou escreva para [EMAIL].</p>
+  <p>Use o botão «Reportar bug» na aplicação ou contacte a administração do CTE.</p>
 
   <h2>9. Alterações e lei aplicável</h2>
   <p>Estas condições podem ser atualizadas; a data no topo indica a versão em vigor. Aplica-se a lei portuguesa.</p>
 </div>
 </main>
+
+<footer class="lp-footer">
+  <div class="lp-footer-inner">
+    <span>Inventário CTE · Centro Tecnológico Especializado · AgEÍlhavo</span>
+    <nav aria-label="Ligações de rodapé">
+      <a href="privacidade.html">Privacidade</a>
+      <a href="termos.html">Condições</a>
+      <a href="./">Início</a>
+    </nav>
+  </div>
+</footer>
+
 <script src="icons.js"></script>
+<script>
+document.getElementById('theme-toggle')?.addEventListener('click', function() {
+  var current = document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
+  document.documentElement.setAttribute('data-theme', current);
+  try { localStorage.setItem('cte-theme', current); } catch(e) {}
+});
+</script>
 </body>
 </html>

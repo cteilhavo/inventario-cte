@@ -13,6 +13,30 @@
   "icons": [
     { "src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
     { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icon-512-maskable.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" },
     { "src": "logo-cte.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+  ],
+  "shortcuts": [
+    {
+      "name": "Digitalizar QR",
+      "short_name": "Ler QR",
+      "description": "Abrir a câmara para ler o QR da valência, computador ou mesa",
+      "url": "./?scan=1",
+      "icons": [{ "src": "icon-192.png", "sizes": "192x192", "type": "image/png" }]
+    },
+    {
+      "name": "Área do professor",
+      "short_name": "Professor",
+      "description": "Entrar na área do professor com o PIN pessoal",
+      "url": "./?prof=1",
+      "icons": [{ "src": "icon-192.png", "sizes": "192x192", "type": "image/png" }]
+    },
+    {
+      "name": "Escolher valência",
+      "short_name": "Valências",
+      "description": "Abrir o quiosque e escolher uma valência manualmente",
+      "url": "./?kiosk=1",
+      "icons": [{ "src": "icon-192.png", "sizes": "192x192", "type": "image/png" }]
+    }
   ]
 }

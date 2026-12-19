@@ -4,8 +4,21 @@
 <base target="_top">
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<script>(function(){var t="light";try{t=localStorage.getItem("cte-theme")||"light";}catch(e){}document.documentElement.setAttribute("data-theme",t==="dark"?"dark":"light");})();</script>
-<title>Inventário CTE</title>
+<script>(function(){var t="light";try{t=localStorage.getItem("cte-theme")||(window.matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light");}catch(e){}document.documentElement.setAttribute("data-theme",t==="dark"?"dark":"light");})();</script>
+<title>Inventário CTE – Material, Salas e Equipamentos</title>
+<meta name="description" content="Sistema interno do CTE (AgEÍlhavo) para requisitar e devolver material, reservar equipamentos e registar a utilização das salas por código QR e PIN.">
+<meta property="og:type" content="website">
+<meta property="og:locale" content="pt_PT">
+<meta property="og:site_name" content="Inventário CTE">
+<meta property="og:title" content="Inventário CTE – Material, Salas e Equipamentos">
+<meta property="og:description" content="Sistema interno do CTE (AgEÍlhavo) para requisitar e devolver material, reservar equipamentos e registar a utilização das salas por código QR e PIN.">
+<meta property="og:image" content="src/assets/images/cte_workshop_lab_1797694912824.jpg">
+<meta property="og:image:type" content="image/jpeg">
+<meta property="og:image:alt" content="Bancada do laboratório tecnológico do CTE com impressora 3D e componentes eletrónicos">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Inventário CTE – Material, Salas e Equipamentos">
+<meta name="twitter:description" content="Sistema interno do CTE (AgEÍlhavo) para requisitar e devolver material, reservar equipamentos e registar a utilização das salas por código QR e PIN.">
+<meta name="twitter:image" content="src/assets/images/cte_workshop_lab_1797694912824.jpg">
 <link rel="manifest" href="manifest.webmanifest">
 <script>
 (function(){
@@ -13,11 +26,13 @@
   var link = document.querySelector('link[rel="manifest"]');
   if (!qs || !link || !window.fetch || !window.URL) return;
   var p = new URLSearchParams(qs);
-  var nome = 'Inventário CTE';
+  var nome = '';
   if (p.get('admin') === '1') nome = 'CTE Admin';
   else if (p.get('prof') === '1') nome = 'CTE Professor';
   else if (p.get('pc')) nome = 'CTE Posto';
   else if (p.get('sala')) nome = 'CTE Mesa';
+  else if (p.get('cab')) nome = 'Inventário CTE';
+  if (!nome) return;
   var base = new URL('./', location.href).href;
   var original = link.href;
   fetch(original).then(function(r){ return r.json(); }).catch(function(){ return {}; }).then(function(m){
@@ -28,15 +43,30 @@
     m.scope = base;
     if (!m.display) m.display = 'standalone';
     if (!m.icons || !m.icons.length){
-      m.icons = [{ src: 'icon-192.png', sizes: '192x192', type: 'image/png' }, { src: 'icon-512.png', sizes: '512x512', type: 'image/png' }];
+      m.icons = [{ src: 'icon-192.png', sizes: '192x192', type: 'image/png', purpose: 'any' }, { src: 'icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'any' }];
     }
     m.icons = m.icons.map(function(i){ i.src = new URL(i.src, original).href; return i; });
     link.href = URL.createObjectURL(new Blob([JSON.stringify(m)], { type: 'application/manifest+json' }));
   });
 })();
 </script>
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "WebApplication",
+  "name": "Inventário CTE",
+  "applicationCategory": "EducationalApplication",
+  "operatingSystem": "All",
+  "inLanguage": "pt-PT",
+  "description": "Sistema interno do Centro Tecnológico Especializado (AgEÍlhavo) para requisitar e devolver material, reservar equipamentos e registar a utilização das salas por código QR e PIN."
+}
+</script>
 <meta name="theme-color" content="#1D4ED8">
-<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Inventário CTE">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="icon" href="favicon.ico" sizes="any">
 <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
 <link rel="icon" type="image/png" sizes="16x16" href="favicon-16.png">
@@ -477,17 +507,20 @@
   }
   #print-area .pc-label .qr{width:32mm; height:32mm; margin:0 auto; display:block}
   #print-area .pc-label .qr svg{width:32mm; height:32mm; display:block}
-  /* Etiqueta larga: para títulos compridos (ex.: "Mesa do professor") */
-  #print-area .pc-label.grande{width:96mm}
-  #print-area .pc-label.grande .nome{font-size:17pt}
+  /* Etiqueta larga: para títulos compridos (ex.: "Mesa do professor") — 2 por linha em A4 */
+  #print-area .pc-label.grande{width:90mm}
+  #print-area .pc-label.grande .nome{font-size:16pt}
   #print-area .pc-label.grande .sub{font-size:9pt}
   #print-area .pc-label .sub{font-family:Arial,Helvetica,sans-serif; font-size:7.5pt; color:#333; line-height:1.15; margin:1mm 0 0}
+  #print-area .pc-row-break{display:block; width:100%; height:0}
   @media print{
     @page{size:A4; margin:10mm}
+    html, body{background:#fff !important; margin:0 !important; padding:0 !important}
     /* display:none (e não visibility:hidden) para o resto da página não ocupar espaço
        e não gerar folhas em branco. */
     body > *:not(#print-area){display:none !important}
-    #print-area{display:block !important}
+    #print-area{display:block !important; background:#fff !important}
+    #print-area .pc-label{border:1px dashed #6b7280 !important}
   }
 
   /* ===== editor de modelos de email ===== */
@@ -702,19 +735,32 @@
         <a href="#sobre">Sobre o projeto</a>
         <a href="privacidade.html">Privacidade</a>
       </nav>
-      <a class="lp-cta" href="./?prof=1">Área do professor</a>
+      <a class="lp-cta" href="./?prof=1" data-requires-online="Área do professor">Área do professor <span class="offline-chip hidden" data-offline-chip>Sem ligação</span></a>
     </div>
   </header>
 
   <main class="lp-main">
+    <div id="lp-offline-banner" class="lp-offline-banner hidden" role="status" aria-live="polite">
+      <div class="lp-offline-copy">
+        <span class="lp-offline-badge">Sem ligação</span>
+        <div>
+          <b>Estás sem ligação à internet.</b>
+          <p>As ações que dependem do servidor (Digitalizar QR com entrada, Área do professor e registos) estão indisponíveis até voltar a rede. O material já consultado neste dispositivo continua acessível em modo de leitura.</p>
+        </div>
+      </div>
+      <div class="lp-offline-acts">
+        <button class="btn secondary" id="lp-offline-cache-btn" type="button">📦 Ver material em cache</button>
+        <span class="muted hidden" id="lp-offline-empty-hint">Ainda não há material em cache neste dispositivo.</span>
+      </div>
+    </div>
     <section class="lp-hero">
       <div class="lp-hero-copy">
         <p class="lp-kicker">Centro Tecnológico Especializado · AgEÍlhavo</p>
         <h1>Gestão de material, salas e equipamentos num só lugar.</h1>
         <p class="lp-lead">Sistema interno da Escola Secundária Dr. João Carlos Celestino Gomes para requisitar e devolver material, reservar equipamento e registar a utilização das salas tecnológicas através de código QR e PIN pessoal.</p>
         <div class="lp-actions">
-          <button class="btn lp-btn-primary" id="lp-scan-btn" type="button"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8V6a2 2 0 012-2h2"/><path d="M16 4h2a2 2 0 012 2v2"/><path d="M20 16v2a2 2 0 01-2 2h-2"/><path d="M8 20H6a2 2 0 01-2-2v-2"/><rect x="8" y="8" width="8" height="8" rx="1"/></svg>Digitalizar código QR</button>
-          <a class="btn secondary lp-btn-secondary" href="./?prof=1">Área do professor</a>
+          <button class="btn lp-btn-primary" id="lp-scan-btn" type="button" data-requires-online="Digitalizar código QR"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8V6a2 2 0 012-2h2"/><path d="M16 4h2a2 2 0 012 2v2"/><path d="M20 16v2a2 2 0 01-2 2h-2"/><path d="M8 20H6a2 2 0 01-2-2v-2"/><rect x="8" y="8" width="8" height="8" rx="1"/></svg><span>Digitalizar código QR</span><span class="offline-chip hidden" data-offline-chip>Sem ligação</span></button>
+          <a class="btn secondary lp-btn-secondary" href="./?prof=1" data-requires-online="Área do professor"><span>Área do professor</span><span class="offline-chip hidden" data-offline-chip>Sem ligação</span></a>
         </div>
         <p class="lp-note">Alunos: digitalizem o código QR colado na valência ou no computador aqui mesmo ou com a câmara do telemóvel.</p>
       </div>
@@ -726,7 +772,7 @@
     <section class="lp-section" id="como-funciona">
       <div class="lp-section-head">
         <h2>Como funciona</h2>
-        <p>Um fluxo direto, pensado para ser usado no telemóvel ou tablet junto de cada armário, laboratório ou posto de trabalho.</p>
+        <p>Um fluxo direto, pensado para ser usado no telemóvel ou tablet junto de cada valência, laboratório ou posto de trabalho.</p>
       </div>
       <div class="lp-steps">
         <article class="lp-step">
@@ -856,12 +902,13 @@
   <div id="scr-picker" class="card hidden">
     <span class="tag">quiosque</span>
     <h1 class="small">Escolher valência</h1>
-    <p class="muted">Normalmente chegas aqui digitalizando o QR colado na valência. Podes também escolher manualmente:</p>
+    <p class="muted" id="picker-offline-note">Normalmente chegas aqui digitalizando o QR colado na valência. Podes também escolher manualmente:</p>
     <label for="picker-search">Valência / estação</label>
     <input type="text" id="picker-search" placeholder="🔍 Pesquisar valência…" autocomplete="off" aria-label="Pesquisar valência">
     <select id="picker-select" style="margin-top:8px"></select>
     <p class="muted hidden" id="picker-empty">Nenhuma valência encontrada.</p>
     <button class="btn block" id="picker-go" type="button">Continuar</button>
+    <button class="btn secondary block hidden" id="picker-cache-btn" type="button">📦 Ver material em cache (só leitura)</button>
   </div>
 
   <div id="scr-pin" class="card acc-teal hidden">
@@ -871,6 +918,7 @@
     <label for="pin-input">PIN</label>
     <input type="password" id="pin-input" inputmode="numeric" pattern="[0-9]*" autocomplete="off" maxlength="8" placeholder="Introduz o teu PIN" aria-label="PIN pessoal" aria-describedby="pin-error">
     <button class="btn block" id="pin-submit" type="button">Confirmar</button>
+    <button class="btn secondary block hidden" id="pin-cache-btn" type="button">📦 Ver material em cache (só leitura)</button>
     <div class="error center" id="pin-error" role="alert"></div>
     <p class="center muted" id="pin-hint" style="margin-top:10px">O teu PIN pessoal identifica-te como professor ou aluno.</p>
   </div>
@@ -887,11 +935,18 @@
   </div>
 
   <div id="scr-kiosk" class="card acc-amber hidden">
-    <span class="tag" id="kiosk-tag">valência</span>
+    <div class="kiosk-top-row">
+      <span class="tag" id="kiosk-tag">valência</span>
+      <div class="kiosk-idle-pill hidden" id="kiosk-idle-pill" title="A sessão fecha automaticamente por inatividade">
+        <span id="kiosk-idle-timer">⏱ Fecha em 00:45</span>
+        <button type="button" class="kiosk-idle-keep" id="kiosk-idle-keep">Continuar</button>
+      </div>
+    </div>
     <h1 class="small" id="kiosk-cabinet-name">—</h1>
     <p class="muted" id="kiosk-user-line">—</p>
 
     <div id="kiosk-choice">
+      <div id="kiosk-overdue-alert" class="kiosk-overdue-box hidden" role="alert"></div>
       <p class="muted">O que pretendes fazer?</p>
       <button class="btn block" id="btn-go-request" type="button">📦 Requisitar material</button>
       <button class="btn amber block" id="btn-go-return" type="button">↩️ Devolvidos</button>
@@ -901,6 +956,7 @@
 
     <div id="kiosk-request" class="hidden">
       <button class="btn secondary" id="request-back" type="button">← Voltar</button>
+      <div id="kiosk-req-overdue-hint" class="kiosk-overdue-inline hidden" role="alert"></div>
       <h3>Material disponível nesta valência</h3>
       <input type="text" id="kiosk-search" placeholder="🔍 Pesquisar material…" autocomplete="off">
       <div id="kiosk-request-items"></div>
@@ -1087,32 +1143,66 @@
           <button class="home-tile" type="button" data-pgo="res" data-psub="minhas"><span class="tile-ic tone-blue" aria-hidden="true"><svg class="ic" viewBox="0 0 24 24"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg></span><span class="n" id="phome-res">0</span><b>Reservas</b><small>ativas ou futuras</small></button>
           <button class="home-tile" type="button" data-pgo="mine" data-psub="material"><span class="tile-ic tone-emerald" aria-hidden="true"><svg class="ic" viewBox="0 0 24 24"><path d="M21 8l-9-5-9 5 9 5 9-5z"/><path d="M3 8v8l9 5 9-5V8"/><path d="M12 13v8"/></svg></span><span class="n" id="phome-mine">0</span><b>Comigo</b><small>linhas de material</small></button>
         </div>
+        <div id="phome-room-alerts" class="hidden" role="alert"></div>
         <div class="card"><h2>Novidades e avisos</h2><div id="phome-list"></div></div>
       </div>
 
       <div class="panel" id="ptab-inv">
-        <div class="card">
-          <span class="tag">todo o CTE</span>
-          <h2>Pesquisar e requisitar material</h2>
-          <p class="muted">Todas as valências. O equipamento pode ser requisitado até uma hora de hoje ou durante vários dias, sem limite e sem pedido. A devolução faz-se em "O meu material".</p>
-          <div class="grid3">
-            <div><label>Pesquisar</label><input type="text" id="prof-search" placeholder="🔍 Nome do item…" autocomplete="off"></div>
-            <div><label>Valência</label><select id="prof-cab"><option value="">Todas as valências</option></select></div>
-            <div><label>Categoria</label><select id="prof-cat"><option value="">Todas</option><option value="equipamento">Equipamento</option><option value="consumivel">Consumível</option></select></div>
+        <div data-sub="catalogo" data-sub-label="Catálogo">
+          <div class="card">
+            <span class="tag">todo o CTE</span>
+            <h2>Pesquisar e requisitar material</h2>
+            <p class="muted">Todas as valências. O equipamento pode ser requisitado até uma hora de hoje ou durante vários dias, sem limite e sem pedido. A devolução faz-se em "O meu material".</p>
+            <div class="grid3">
+              <div><label>Pesquisar</label><input type="text" id="prof-search" placeholder="🔍 Nome do item…" autocomplete="off"></div>
+              <div><label>Valência</label><select id="prof-cab"><option value="">Todas as valências</option></select></div>
+              <div><label>Categoria</label><select id="prof-cat"><option value="">Todas</option><option value="equipamento">Equipamento</option><option value="consumivel">Consumível</option></select></div>
+            </div>
+            <label style="display:flex;align-items:center;gap:8px;font-weight:400;text-transform:none;font-size:13px"><input type="checkbox" id="prof-avail" style="width:auto"> Só o que está disponível</label>
+            <label style="display:flex;align-items:center;gap:8px;font-weight:400;text-transform:none;font-size:13px"><input type="checkbox" id="prof-fav" style="width:auto"> Só favoritos ★</label>
+            <div class="muted" id="prof-summary" style="margin-top:6px"></div>
           </div>
-          <label style="display:flex;align-items:center;gap:8px;font-weight:400;text-transform:none;font-size:13px"><input type="checkbox" id="prof-avail" style="width:auto"> Só o que está disponível</label>
-          <label style="display:flex;align-items:center;gap:8px;font-weight:400;text-transform:none;font-size:13px"><input type="checkbox" id="prof-fav" style="width:auto"> Só favoritos ★</label>
-          <div class="muted" id="prof-summary" style="margin-top:6px"></div>
+          <div id="prof-recent"></div>
+          <div id="prof-items" class="prof-grid"></div>
         </div>
-        <div id="prof-recent"></div>
-        <div id="prof-items" class="prof-grid"></div>
+        <div class="card" data-sub="kits" data-sub-label="Turmas e Kits">
+          <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:12px;flex-wrap:wrap">
+            <div>
+              <span class="tag">conjuntos guardados</span>
+              <h2>Modo Turma / Kits de Material</h2>
+              <p class="muted" style="margin-bottom:0">Guarda conjuntos de material por turma ou aula (ex.: <em>Kit Arduino 10.º E — 12 placas + 12 cabos + 12 protoboards</em>) para requisitar e devolver tudo de uma só vez.</p>
+            </div>
+            <button class="btn" id="pkit-new" type="button" style="margin:0">+ Novo kit / turma</button>
+          </div>
+          <div id="pkit-editor" class="loan-form hidden" style="margin-top:14px">
+            <h3 id="pkit-ed-title" style="margin:0 0 10px">Novo kit / turma</h3>
+            <div class="grid2">
+              <div><label>Nome do kit</label><input type="text" id="pkit-nome" maxlength="80" placeholder="ex.: Kit Arduino 10.º E"></div>
+              <div><label>Turma / contexto (opcional)</label><input type="text" id="pkit-turma" maxlength="40" placeholder="ex.: 10.º E · Oficina"></div>
+            </div>
+            <label>Adicionar material ao kit</label>
+            <div class="qty-row">
+              <select id="pkit-add-item" style="flex:1"></select>
+              <input type="number" id="pkit-add-qty" min="0.1" step="any" value="1" style="max-width:110px" aria-label="Quantidade">
+              <button class="btn secondary" id="pkit-add-btn" type="button" style="margin:0">+ Adicionar</button>
+            </div>
+            <div id="pkit-ed-items" style="margin-top:10px"></div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px">
+              <button class="btn" id="pkit-save" type="button" style="margin:0">Guardar kit</button>
+              <button class="btn secondary" id="pkit-cancel" type="button" style="margin:0">Cancelar</button>
+            </div>
+            <div class="error" id="pkit-error"></div>
+          </div>
+          <div id="pkit-list" class="prof-grid" style="margin-top:14px"></div>
+        </div>
       </div>
 
       <div class="panel" id="ptab-mine">
         <div class="card" data-sub="material" data-sub-label="Comigo">
           <span class="tag">em teu nome</span>
           <h2>O meu material</h2>
-          <p class="muted">Material que requisitaste e ainda não devolveste. Podes devolvê-lo aqui ou no QR da valência (PIN + "Devolvidos").</p>
+          <p class="muted">Material que requisitaste e ainda não devolveste. Podes devolvê-lo aqui, passá-lo a um colega, ou usar o QR da valência (PIN + "Devolvidos").</p>
+          <div id="prof-mine-kits" class="hidden" style="margin:8px 0 10px"></div>
           <div id="prof-mine-bar" class="hidden" style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:6px 0">
             <label style="display:flex;align-items:center;gap:8px;margin:0;font-weight:500"><input type="checkbox" id="pm-all" style="width:auto"> Selecionar tudo</label>
             <button class="btn amber" id="pm-batch" type="button" style="margin:0" disabled>↩️ Devolver selecionados (0)</button>
@@ -1138,10 +1228,47 @@
             <div><label>Início</label><input type="datetime-local" id="pres-ini"></div>
             <div><label>Fim</label><input type="datetime-local" id="pres-fim"></div>
           </div>
+          <div id="pres-conflict-box" class="res-conflict hidden" role="status" aria-live="polite"></div>
           <label>Motivo (opcional)</label>
           <input type="text" id="pres-motivo" maxlength="200" placeholder="ex.: aula de robótica da turma 10.º A">
-          <button class="btn" id="pres-send" type="button">Reservar</button>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+            <button class="btn" id="pres-send" type="button">Reservar</button>
+            <button class="btn secondary" id="pres-open-cal" type="button">📅 Ver calendário visual</button>
+          </div>
           <div class="error" id="pres-error"></div>
+        </div>
+        <div class="card" data-sub="calendario" data-sub-label="Calendário visual">
+          <span class="tag">disponibilidade</span>
+          <h2>Calendário de reservas</h2>
+          <p class="muted">Consulta de relance as reservas ativas e potenciais conflitos por dia ou semana. Clica num dia para ver detalhes ou pré-preencher uma nova reserva.</p>
+          <div class="cal-toolbar">
+            <div style="flex:1;min-width:220px">
+              <label style="margin-top:0">Equipamento</label>
+              <select id="pres-cal-item"><option value="">Todos os equipamentos</option></select>
+            </div>
+            <div class="cal-nav-group">
+              <div class="hist-tabs" role="tablist" aria-label="Vista do calendário" style="margin:0">
+                <button class="hist-tab active" type="button" data-calmode="month" role="tab" aria-selected="true">Mês</button>
+                <button class="hist-tab" type="button" data-calmode="week" role="tab" aria-selected="false">Semana</button>
+              </div>
+              <div class="cal-step-btns">
+                <button class="btn secondary" id="pres-cal-prev" type="button" aria-label="Período anterior">◀</button>
+                <button class="btn secondary" id="pres-cal-today" type="button">Hoje</button>
+                <button class="btn secondary" id="pres-cal-next" type="button" aria-label="Período seguinte">▶</button>
+              </div>
+            </div>
+          </div>
+          <div class="cal-head-row">
+            <strong id="pres-cal-title"></strong>
+            <div class="cal-legend">
+              <span><i class="cal-dot ok"></i> Livre / parcial</span>
+              <span><i class="cal-dot warn"></i> Poucas unidades</span>
+              <span><i class="cal-dot danger"></i> Esgotado / conflito</span>
+              <span><i class="cal-dot mine"></i> Minha reserva</span>
+            </div>
+          </div>
+          <div id="pres-cal-grid" class="res-cal-grid"></div>
+          <div id="pres-cal-detail" class="res-cal-detail hidden"></div>
         </div>
         <div class="card" data-sub="minhas" data-sub-label="As minhas reservas">
           <span class="tag">as minhas</span>
@@ -1162,6 +1289,12 @@
             <div><label>Pesquisar</label><input type="text" id="phist-search" placeholder="Item, valência, sala ou motivo…" autocomplete="off"></div>
             <div><label>De</label><input type="date" id="phist-from"></div>
             <div><label>Até</label><input type="date" id="phist-to"></div>
+          </div>
+          <div class="date-presets" id="phist-presets" role="group" aria-label="Filtros rápidos de data">
+            <button class="btn secondary" type="button" data-preset="7d">Últimos 7 dias</button>
+            <button class="btn secondary" type="button" data-preset="mes">Este mês</button>
+            <button class="btn secondary" type="button" data-preset="ano">Ano letivo</button>
+            <button class="btn secondary" type="button" data-preset="tudo">Todas as datas</button>
           </div>
           <div class="grid3" id="phist-tipo-row">
             <div><label>Tipo</label><select id="phist-tipo"><option value="">Todos os tipos</option><option value="consumo">Consumo</option><option value="levantamento">Requisição</option><option value="devolucao">Devolução</option></select></div>
@@ -1284,6 +1417,7 @@
         <a class="nav-btn" href="./" title="Página inicial" aria-label="Página inicial"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M8 10h8M8 14h5"/></svg><span class="lbl">Início público</span></a>
         <button class="nav-btn" id="admin-refresh-all" type="button" title="Sincronizar tudo com a folha de cálculo" aria-label="Atualizar"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 10-2.3 5.7"/><path d="M20 4v7h-7"/></svg><span class="lbl">Atualizar</span></button>
         <div id="nav-theme-slot"></div>
+        <button class="nav-btn" id="admin-logout" type="button" title="Terminar sessão" aria-label="Terminar sessão"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 21H5a2 2 0 01-2-2V5a2 2 0 012-2h4"/><path d="M16 17l5-5-5-5"/><path d="M21 12H9"/></svg><span class="lbl">Sair</span></button>
       </div>
     </aside>
 
@@ -1299,6 +1433,7 @@
     <div class="submenu hidden" id="admin-submenu" role="tablist" aria-label="Submenus da página"></div>
 
     <div id="backup-banner" class="created-box hidden" style="margin:0 0 14px;border-color:var(--amber);background:var(--amber-dim)"></div>
+    <div id="rev-banner" class="created-box hidden" role="alert" style="margin:0 0 14px;border-color:var(--danger);background:var(--danger-dim)"></div>
 
     <div class="panel active" id="tab-home">
       <div class="home-grid">
@@ -1309,6 +1444,7 @@
         <button class="home-tile" type="button" data-go="req"><span class="tile-ic tone-amber" aria-hidden="true"><svg class="ic" viewBox="0 0 24 24"><path d="M3 13l3-8h12l3 8"/><path d="M3 13v6h18v-6h-5l-1 3H9l-1-3H3z"/></svg></span><span class="n" id="home-req">0</span><b>Pedidos</b><small>à espera de resposta</small></button>
         <button class="home-tile" type="button" data-go="settings" data-sub="copias"><span class="tile-ic tone-emerald" aria-hidden="true"><svg class="ic" viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="M9 12l2 2 4-4"/></svg></span><span class="n" id="home-bk">—</span><b>Última cópia</b><small>de segurança</small></button>
       </div>
+      <div id="home-room-exp-card" class="card acc-rust hidden" role="alert"></div>
       <div class="card home-queue-card">
         <div class="home-panel-head">
           <div>
@@ -1348,6 +1484,7 @@
           <button class="btn" id="inv-pdf" type="button">📄 PDF (o que está filtrado)</button>
           <button class="btn secondary" id="inv-pdf-tudo" type="button">📄 PDF de todo o inventário</button>
           <button class="btn secondary" id="inv-csv" type="button">⬇ CSV (filtrado)</button>
+          <button class="btn secondary" id="inv-qr-filt" type="button">▦ QR A4 (filtrado)</button>
         </div>
         <div class="table-wrap"><table id="inv-table"><thead><tr><th>Sala</th><th>Valência / local</th><th>Nome</th><th>Tipo</th><th>Quantidade</th><th>Estado</th><th aria-label="Ações"></th></tr></thead><tbody></tbody></table></div>
       </div>
@@ -1355,8 +1492,9 @@
       <div class="card" data-sub="salas" data-sub-label="Salas e valências">
         <span class="tag">estrutura</span>
         <h2>Criar sala</h2>
-        <p class="muted">Cada sala tem as suas valências (armários, com o material) e o seu mobiliário.</p>
+        <p class="muted">Cada sala tem as suas valências (com o material) e o seu mobiliário.</p>
         <div class="qty-row"><input type="text" id="sal-name" maxlength="100" placeholder="ex.: Sala CTE 2" autocomplete="off"><button class="btn" id="sal-create" type="button">Criar sala</button></div>
+        <div style="margin-top:10px"><button class="btn secondary" id="inv-imprimir-qrs" type="button">🖨 Imprimir QR das valências (A4)</button></div>
         <div class="error" id="sal-error"></div>
       </div>
       <div id="inv-salas" data-sub="salas"></div>
@@ -1545,7 +1683,7 @@
         <h2>Feedback e bugs</h2>
         <p class="muted">Bugs reportados em qualquer ecrã da aplicação e feedback enviado pelos professores (equipamento danificado, sugestões de melhoria e de aquisição). Marca como visto ou tratado à medida que for resolvido.</p>
         <div class="grid3">
-          <div><label>Tipo</label><select id="fb-filter-tipo"><option value="">Tudo</option><option value="bug">Bugs do sistema</option><option value="feedback">Feedback dos professores</option></select></div>
+          <div><label>Tipo</label><select id="fb-filter-tipo"><option value="">Tudo</option><option value="bug">Bugs do sistema</option><option value="em_falta">Itens não encontrados (quiosque)</option><option value="feedback">Feedback dos professores</option></select></div>
           <div><label>Estado</label><select id="fb-filter-estado"><option value="novo">Novos</option><option value="">Todos</option><option value="visto">Vistos</option><option value="tratado">Tratados</option></select></div>
           <div><label>Pesquisar</label><input type="text" id="fb-search" placeholder="Pessoa, ecrã, item, mensagem…" autocomplete="off"></div>
         </div>
@@ -1610,6 +1748,26 @@
 
     <div class="panel" id="tab-pcs">
       <div id="pc-aviso" class="notice hidden"></div>
+      <div id="pc-exp-alert" class="notice late hidden" role="alert" style="margin-bottom:14px"></div>
+
+      <div class="card acc-teal" data-sub="tempo_real" data-sub-label="Tempo real">
+        <div class="pc-live-head">
+          <div>
+            <span class="tag">estado em direto</span>
+            <h2>Vista em tempo real das salas</h2>
+          </div>
+          <button class="btn secondary" id="pc-live-refresh" type="button" style="margin:0">🔄 Atualizar</button>
+        </div>
+        <div class="pc-live-kpis" id="pc-live-kpis"></div>
+        <div class="pc-live-legend">
+          <span class="pc-leg"><i class="pc-dot is-free"></i>Livre</span>
+          <span class="pc-leg"><i class="pc-dot is-busy"></i>Ocupado</span>
+          <span class="pc-leg"><i class="pc-dot is-maint"></i>Em manutenção</span>
+          <span class="pc-leg"><i class="pc-dot is-off"></i>Inativo</span>
+        </div>
+        <div id="pc-live-rooms"></div>
+      </div>
+
       <div class="card" data-sub="criar" data-sub-label="Criar computadores">
         <span class="tag">1.º passo</span>
         <h2>Criar computadores em lote</h2>
@@ -1637,9 +1795,21 @@
           <div><label>Estado</label><select id="pc-filter-estado"><option value="">Todos</option><option value="ativo">Ativo</option><option value="inativo">Inativo</option><option value="manutencao">Em manutenção</option></select></div>
         </div>
         <div class="muted" id="pc-summary" style="margin-top:8px"></div>
+        <div class="pc-bulk-bar" id="pc-bulk-bar">
+          <div class="pc-bulk-group">
+            <label for="pc-bulk-estado" style="margin:0">Alterar estado em lote:</label>
+            <select id="pc-bulk-estado" style="max-width:190px;margin:0">
+              <option value="ativo">Ativo</option>
+              <option value="manutencao">Em manutenção</option>
+              <option value="inativo">Inativo</option>
+            </select>
+            <button class="btn" id="pc-bulk-apply" type="button" disabled style="margin:0">Aplicar aos selecionados (0)</button>
+            <button class="btn secondary hidden" id="pc-bulk-room" type="button" style="margin:0">Aplicar a toda a sala filtrada</button>
+          </div>
+        </div>
         <label style="display:flex;align-items:center;gap:8px;font-weight:400;text-transform:none;font-size:13px;margin-top:10px"><input type="checkbox" id="pc-incluir-mesa" checked style="width:auto"> Incluir o QR da mesa do professor (um por sala)</label>
         <button class="btn secondary" id="pc-imprimir-lista" type="button">🖨 Imprimir etiquetas (o que estiver filtrado)</button>
-        <div class="table-wrap"><table id="pc-table"><thead><tr><th>Computador</th><th>Sala</th><th>Estado</th><th aria-label="Ações"></th></tr></thead><tbody></tbody></table></div>
+        <div class="table-wrap"><table id="pc-table"><thead><tr><th style="width:32px"><input type="checkbox" id="pc-select-all" style="width:auto" aria-label="Selecionar todos"></th><th>Computador</th><th>Sala</th><th>Estado</th><th aria-label="Ações"></th></tr></thead><tbody></tbody></table></div>
       </div>
 
       <div class="card" data-sub="utilizacao" data-sub-label="Utilização">
@@ -1671,7 +1841,7 @@
       <div class="card acc-amber" data-sub="qr" data-sub-label="QR da mesa">
         <span class="tag">mesa do professor</span>
         <h2>QR da mesa</h2>
-        <p class="muted">Um QR por sala, para colar na mesa do professor. O código identifica a sala — não dá autorização por si só (isso é feito com o PIN, numa fase seguinte).</p>
+        <p class="muted">Um QR por sala, para colar na mesa do professor. O código identifica a sala — para a abrir ou fechar é necessário o PIN do professor.</p>
         <div class="qty-row">
           <select id="pc-mesa-sala"></select>
           <button class="btn" id="pc-mesa-gerar" type="button">Gerar QR</button>
@@ -1697,6 +1867,32 @@
         <div class="card"><h3>Utilizações por valência</h3><div id="chart-cab"></div></div>
         <div class="card"><h3>Equipamento mais requisitado</h3><p class="muted">Número de requisições</p><div id="chart-equip"></div></div>
         <div class="card" style="grid-column:1/-1"><h3>Consumíveis mais gastos</h3><p class="muted">Quantidade total consumida, por unidade de medida</p><div id="chart-cons" class="chart-grid"></div></div>
+        <div class="card" style="grid-column:1/-1" id="chart-occ-card">
+          <div class="pc-live-head">
+            <div>
+              <span class="tag">salas e computadores</span>
+              <h3 style="margin:4px 0 2px">Taxa de ocupação das salas e postos</h3>
+              <p class="muted" style="margin:0">Horas usadas por sala (com estimativa face ao horário + aberturas), dias de pico e computadores mais usados no período.</p>
+            </div>
+            <button class="btn secondary" id="chart-occ-csv" type="button" style="margin:0">⬇ CSV ocupação</button>
+          </div>
+          <div id="chart-occ-kpis" class="pc-live-kpis" style="margin-top:12px"></div>
+          <div class="chart-grid" style="margin-top:14px">
+            <div>
+              <h4>Horas usadas por sala e taxa estimada</h4>
+              <div id="chart-occ-salas"></div>
+            </div>
+            <div>
+              <h4>Dias da semana de pico</h4>
+              <div id="chart-occ-dow"></div>
+              <div id="chart-occ-dates" style="margin-top:12px"></div>
+            </div>
+            <div style="grid-column:1/-1">
+              <h4>Computadores mais usados</h4>
+              <div id="chart-occ-pcs"></div>
+            </div>
+          </div>
+        </div>
       </div>
     </div>
 
@@ -1751,11 +1947,28 @@
 
         <div class="cm-signature">
           <div class="cm-signature-head">
-            <span class="em-auto">automática</span>
-            <span class="cm-hint" style="margin:0">Assinatura fixa, acrescentada ao e-mail final. Não pode ser editada nem removida.</span>
+            <span class="em-auto">assinatura</span>
+            <span class="cm-hint" style="margin:0;flex:1">Incluída automaticamente no fim de todos os e-mails. Podes personalizá-la em Definições.</span>
+            <button class="btn secondary cm-mini" id="cm-edit-sig" type="button">Editar assinatura</button>
           </div>
           <div class="em-mail-paper cm-signature-paper" id="cm-signature-box">
             <p style="margin:0"><b>Coordenação CTE</b><br><span style="color:#8A8F98;font-size:12px">Mensagem automática do Inventário CTE</span></p>
+          </div>
+        </div>
+
+        <div class="cm-schedule-box" id="cm-schedule-box">
+          <div class="cm-mode-row" role="radiogroup" aria-label="Momento do envio">
+            <button type="button" class="cm-mode-btn active" id="cm-mode-now" aria-pressed="true">Enviar agora</button>
+            <button type="button" class="cm-mode-btn" id="cm-mode-schedule" aria-pressed="false">Agendar envio</button>
+          </div>
+          <div class="cm-schedule-row hidden" id="cm-schedule-wrap">
+            <label for="cm-schedule-at">Data e hora do envio agendado</label>
+            <input id="cm-schedule-at" type="datetime-local">
+            <p class="cm-hint" id="cm-schedule-hint">O gatilho automático do servidor verifica a cada 10 minutos e envia na primeira execução após a hora escolhida.</p>
+            <div class="cm-trigger-warn hidden" id="cm-trigger-warn">
+              <span>O gatilho automático de 10 minutos não está ativo neste projeto Apps Script — o agendamento pode não disparar sozinho.</span>
+              <button type="button" class="btn secondary cm-mini" id="cm-fix-trigger">Ativar gatilho agora</button>
+            </div>
           </div>
         </div>
 
@@ -1766,6 +1979,25 @@
         </div>
         <div class="error" id="cm-error"></div>
         <div class="cm-result hidden" id="cm-result" role="status" aria-live="polite"></div>
+      </div>
+
+      <div class="card cm-card" id="cm-history-card" style="margin-top:14px">
+        <div class="cm-hist-top">
+          <div>
+            <span class="tag">registo e agendamentos</span>
+            <h2>Histórico de comunicados</h2>
+            <p class="muted" style="margin:0">Regista apenas assunto, data, grupos e contagem de destinatários — nunca endereços de e-mail. Ajuda a evitar envios repetidos.</p>
+          </div>
+          <button class="btn secondary cm-mini" id="cm-hist-refresh" type="button">Atualizar</button>
+        </div>
+        <div id="cm-sched-wrap" class="hidden" style="margin-top:14px">
+          <h3 style="margin:0 0 8px">Agendados</h3>
+          <div class="cm-hist-list" id="cm-sched-list"></div>
+        </div>
+        <div style="margin-top:14px">
+          <h3 style="margin:0 0 8px">Enviados e anteriores</h3>
+          <div class="cm-hist-list" id="cm-hist-list"><p class="muted">A carregar histórico…</p></div>
+        </div>
       </div>
     </div>
 
@@ -1810,10 +2042,23 @@
         <p class="muted">O limite mínimo que despoleta o aviso de stock baixo define-se por item, na aba "Inventário". Usa o botão de teste para confirmar que os emails chegam — se algum falhar, o motivo aparece aqui e no registo abaixo.</p>
       </div>
 
-      <div class="card" style="margin-top:14px" data-sub="modelos" data-sub-label="Modelos do PIN">
-        <span class="tag">email do PIN</span>
-        <h2>Modelos de email do PIN</h2>
-        <p class="muted">Alterna entre o modelo do aluno e o do professor. Em cada um podes editar o <strong>assunto</strong> e o <strong>conteúdo específico</strong>. A introdução com o nome e o PIN, e a assinatura da Coordenação, são incluídas automaticamente e não se editam. Usa <strong>Pré-visualizar</strong> para ver o email completo antes de guardar.</p>
+      <div class="card" style="margin-top:14px" data-sub="modelos" data-sub-label="Modelos e assinatura" id="em-sig-card">
+        <span class="tag">assinatura institucional</span>
+        <h2>Assinatura dos e-mails</h2>
+        <p class="muted">Incluída automaticamente no fim dos e-mails de PIN, avisos automáticos e comunicados gerais. A primeira linha fica a negrito; as seguintes aparecem como rodapé discreto.</p>
+        <label for="em-sig-input">Texto da assinatura</label>
+        <textarea id="em-sig-input" rows="3" maxlength="500" placeholder="Coordenação CTE&#10;Mensagem automática do Inventário CTE"></textarea>
+        <div class="em-sig-actions">
+          <button class="btn" id="em-sig-save" type="button">Guardar assinatura</button>
+          <button class="btn secondary" id="em-sig-reset" type="button">Repor padrão</button>
+        </div>
+        <div class="error" id="em-sig-error" role="alert"></div>
+      </div>
+
+      <div class="card" style="margin-top:14px" data-sub="modelos">
+        <span class="tag">modelos de e-mail</span>
+        <h2>Modelos de e-mail (PIN e avisos)</h2>
+        <p class="muted">Personaliza o <strong>assunto</strong> e o <strong>conteúdo</strong> dos e-mails de envio de PIN (aluno/professor) e dos avisos automáticos (material em atraso, aviso preventivo, decisão de pedido e equipamento danificado). Usa <strong>Pré-visualizar</strong> para ver o resultado final com a assinatura configurada.</p>
         <div id="email-modelos"></div>
         <div id="email-modelo-editor" class="hidden"></div>
       </div>
@@ -1879,16 +2124,33 @@
         <span class="tag">importar · exportar · repor</span>
         <h2>Importar, exportar e repor</h2>
         <h3>Importar uma lista</h3>
-        <p class="muted">Uma linha por bloco: <b>dia; início; fim; tipo; etiqueta</b> (dia = segunda a sexta ou 1 a 5; tipo = aula ou clube). Também funciona se copiares as colunas de uma folha de cálculo.</p>
-        <label for="hz-i-sala">Sala</label>
-        <select id="hz-i-sala"></select>
+        <p class="muted">Aceita vírgula, ponto e vírgula ou tabulação (Excel/Google Sheets), com ou sem cabeçalho. Formatos aceites: <b>dia; início; fim; tipo; etiqueta</b> (para uma sala) ou <b>sala; dia; início; fim; tipo; etiqueta</b> (várias salas de uma vez). Aceita dias como <i>segunda</i>, <i>2ª</i> ou <i>1–5</i> e horas como <i>08:30</i>, <i>8h30</i> ou <i>8.30</i>.</p>
+        <div class="grid2">
+          <div>
+            <label for="hz-i-sala">Sala de destino</label>
+            <select id="hz-i-sala"></select>
+          </div>
+          <div style="display:flex;align-items:flex-end;gap:8px;flex-wrap:wrap">
+            <label class="btn secondary qr-file-btn" for="hz-i-file" style="margin:0">📂 Carregar CSV / TXT</label>
+            <input id="hz-i-file" type="file" accept=".csv,.tsv,.txt,text/csv,text/plain" class="hidden">
+            <button class="btn secondary" id="hz-csv-tpl" type="button" style="margin:0">⬇ Modelo CSV</button>
+          </div>
+        </div>
         <textarea id="hz-i-text" rows="6" placeholder="segunda; 08:30; 10:00; aula; P.S.I. · 12.º F&#10;terça; 14:30; 15:15; clube; ORCA"></textarea>
-        <label style="display:flex;align-items:center;gap:8px;font-weight:400;text-transform:none;font-size:13px"><input type="checkbox" id="hz-i-subst" style="width:auto"> Substituir o horário atual desta sala</label>
-        <button class="btn secondary" id="hz-i-prev" type="button">Pré-visualizar</button>
+        <label style="display:flex;align-items:center;gap:8px;font-weight:400;text-transform:none;font-size:13px"><input type="checkbox" id="hz-i-subst" style="width:auto"> Substituir o horário atual da(s) sala(s) importada(s)</label>
+        <button class="btn secondary" id="hz-i-prev" type="button">Pré-visualizar (tabela + grelha semanal)</button>
         <div class="error" id="hz-i-erro"></div>
         <div class="muted" id="hz-i-resumo"></div>
         <div id="hz-i-box" class="hidden">
-          <div class="table-wrap"><table id="hz-i-table"><thead><tr><th>Dia</th><th>Início</th><th>Fim</th><th>Tipo</th><th>Etiqueta</th><th>Estado</th></tr></thead><tbody></tbody></table></div>
+          <div id="hz-i-grid-wrap" style="margin-top:12px">
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:6px">
+              <strong style="font-size:13px">Pré-visualização visual (Segunda a Sexta)</strong>
+              <select id="hz-i-grid-sala" class="hidden" style="max-width:220px;margin:0"></select>
+            </div>
+            <div class="hz-legenda"><span class="hz-chip aula">Aula</span><span class="hz-chip clube">Clube / oficina</span><span class="hz-chip hz-chip-warn">Sobreposição</span></div>
+            <div class="hz-scroll"><div class="hz-grid" id="hz-i-grid"></div></div>
+          </div>
+          <div class="table-wrap" style="margin-top:10px"><table id="hz-i-table"><thead><tr><th>Sala</th><th>Dia</th><th>Início</th><th>Fim</th><th>Tipo</th><th>Etiqueta</th><th>Estado</th></tr></thead><tbody></tbody></table></div>
           <button class="btn" id="hz-i-go" type="button">Importar</button>
         </div>
         <h3>Exportar</h3>
@@ -2117,12 +2379,111 @@
         <div class="qr-frame" aria-hidden="true"><span></span><span></span><span></span><span></span><div class="qr-scan-line"></div></div>
         <canvas id="qr-canvas" class="hidden" aria-hidden="true"></canvas>
       </div>
+      <div id="qr-perm-help" class="qr-perm-help hidden" role="alert">
+        <p class="qr-perm-title">📷 Câmara bloqueada neste navegador</p>
+        <p class="qr-perm-sub">Para digitalizar códigos QR, ativa a permissão da câmara:</p>
+        <ul class="qr-perm-steps">
+          <li><b>Safari (iPhone / Mac):</b> toca em <b>aA</b> (ou no ícone junto ao endereço) → <b>Definições do Website</b> → <b>Câmara</b> → <b>Permitir</b> (ou <i>Definições → Safari → Câmara</i>).</li>
+          <li><b>Chrome / Edge (Android / PC):</b> toca no ícone de <b>definições / cadeado</b> na barra de endereço → <b>Permissões</b> → <b>Câmara</b> → <b>Permitir</b>.</li>
+        </ul>
+        <div class="qr-perm-actions">
+          <button class="btn" id="qr-retry-btn" type="button">🔄 Tentar novamente</button>
+        </div>
+      </div>
       <p class="qr-scan-status muted" id="qr-scan-status" role="status">A pedir permissão para a câmara…</p>
       <div class="qr-scan-actions">
+        <button class="btn secondary hidden" id="qr-switch-cam" type="button">🔄 Trocar câmara</button>
         <button class="btn secondary hidden" id="qr-torch-btn" type="button">Lanterna</button>
         <label class="btn secondary qr-file-btn" for="qr-file-input">Escolher imagem com QR</label>
         <input id="qr-file-input" type="file" accept="image/*" class="hidden">
         <button class="btn secondary" id="qr-scan-cancel" type="button">Fechar</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Avisos discretos da PWA (nova versão disponível + instalação da app) -->
+<div id="pwa-banners" class="pwa-banners" aria-live="polite">
+  <div id="pwa-update-banner" class="pwa-banner pwa-update hidden" role="status">
+    <div class="pwa-banner-head">
+      <div class="pwa-banner-title-wrap">
+        <span class="pwa-banner-title">Nova versão disponível</span>
+        <span class="pwa-ver-badge hidden" id="pwa-update-ver"></span>
+      </div>
+      <button class="icon-btn pwa-close" id="pwa-update-later" type="button" aria-label="Atualizar mais tarde" title="Mais tarde">✕</button>
+    </div>
+    <div class="pwa-update-notes" id="pwa-update-notes"></div>
+    <div class="pwa-banner-actions">
+      <button class="btn" id="pwa-update-now" type="button">Atualizar</button>
+      <button class="btn secondary" id="pwa-update-dismiss" type="button">Mais tarde</button>
+    </div>
+  </div>
+
+  <div id="pwa-install-banner" class="pwa-banner pwa-install hidden" role="region" aria-label="Instalar aplicação">
+    <div class="pwa-banner-head">
+      <div class="pwa-install-brand">
+        <img src="icon-64.png" width="28" height="28" alt="" aria-hidden="true">
+        <div>
+          <strong class="pwa-banner-title" id="pwa-install-title">Instalar aplicação</strong>
+          <p class="pwa-install-desc" id="pwa-install-desc">Acesso rápido no ecrã inicial, mesmo com Wi-Fi fraco.</p>
+        </div>
+      </div>
+      <button class="icon-btn pwa-close" id="pwa-install-close" type="button" aria-label="Dispensar aviso de instalação" title="Fechar">✕</button>
+    </div>
+    <div class="pwa-banner-actions">
+      <button class="btn" id="pwa-install-go" type="button">Instalar</button>
+    </div>
+  </div>
+</div>
+
+<!-- Guia de instalação no iPhone / iPad (Safari) -->
+<div id="pwa-ios-modal" class="em-modal hidden" role="dialog" aria-modal="true" aria-labelledby="pwa-ios-title">
+  <div class="em-modal-card pwa-ios-card" role="document">
+    <div class="em-modal-head">
+      <div>
+        <span class="em-modal-kicker">Safari (iOS / iPadOS)</span>
+        <h3 id="pwa-ios-title">Instalar no iPhone ou iPad</h3>
+        <p class="em-hint">O Safari não mostra pedido automático de instalação. Faz em dois passos:</p>
+      </div>
+      <button class="icon-btn" id="pwa-ios-close" type="button" aria-label="Fechar" title="Fechar">✕</button>
+    </div>
+    <div class="em-modal-body">
+      <ol class="pwa-ios-steps">
+        <li>Toca no botão <strong>Partilhar</strong> (ícone do quadrado com seta para cima) na barra do Safari.</li>
+        <li>Desliza para baixo e toca em <strong>Adicionar ao ecrã principal</strong> (ou <em>Adicionar ao ecrã inicial</em>).</li>
+      </ol>
+      <div class="bug-actions">
+        <button class="btn" id="pwa-ios-done" type="button">Percebido</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Consulta de material em cache quando está sem ligação -->
+<div id="offline-cache-modal" class="em-modal hidden" role="dialog" aria-modal="true" aria-labelledby="offline-cache-title">
+  <div class="em-modal-card" role="document">
+    <div class="em-modal-head">
+      <div>
+        <span class="em-modal-kicker">Modo offline · Só leitura</span>
+        <h3 id="offline-cache-title">Material em cache</h3>
+        <p class="em-hint" id="offline-cache-meta">Últimos dados guardados neste dispositivo.</p>
+      </div>
+      <button class="icon-btn" id="offline-cache-close" type="button" aria-label="Fechar" title="Fechar">✕</button>
+    </div>
+    <div class="em-modal-body">
+      <div class="grid2" style="margin-bottom:10px">
+        <div>
+          <label for="offline-cache-cab" style="margin-top:0">Valência</label>
+          <select id="offline-cache-cab"><option value="">Todas as valências</option></select>
+        </div>
+        <div>
+          <label for="offline-cache-search" style="margin-top:0">Pesquisar material</label>
+          <input type="text" id="offline-cache-search" placeholder="Nome do item ou sala…" autocomplete="off">
+        </div>
+      </div>
+      <div id="offline-cache-list" class="offline-cache-list"></div>
+      <div class="bug-actions" style="margin-top:14px">
+        <button class="btn secondary" id="offline-cache-done" type="button">Fechar</button>
       </div>
     </div>
   </div>

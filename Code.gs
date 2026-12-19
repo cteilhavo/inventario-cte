@@ -5,8 +5,9 @@
  * projeto de Apps Script). Serve a app via doGet() e expõe
  * funções api_* que o Index.html chama com google.script.run.
  *
- * Nenhum PIN nem password de administrador é guardado em
- * texto simples — só o hash (SHA-256 + sal) fica na folha.
+ * A password de administração é guardada apenas como hash (SHA-256 + sal).
+ * Os PINs usam hash (SHA-256 + sal) para autenticação e mantêm cópia na
+ * folha Utilizadores para consulta/envio por email pela administração.
  */
 
 const SHEETS = {
@@ -19,6 +20,7 @@ const SHEETS = {
   REQ: "Pedidos",
   FB: "Feedback",
   FAV: "Favoritos",
+  KIT: "Kits",
   RES: "Reservas",
   MOB: "Mobiliario",
   SAL: "Salas",
@@ -36,6 +38,8 @@ const SHEETS = {
   // --- Arquivo de movimentos antigos ---
   MARQ: "MovimentosArquivo",
   SBASE: "SaldoBase",
+  // --- Comunicados enviados e agendados (sem endereços) ---
+  COM: "Comunicados",
 };
 
 const SESSION_TTL_SEC = 6 * 60 * 60; // sessão de administrador válida 6h
@@ -700,8 +704,22 @@ function ensureSheets_() {
     "criadoEm",
     "limiteMinimo",
     "alertaBaixoEnviado",
+    "marcaModelo",
+    "numSerie",
+    "dataAquisicao",
+    "fimGarantia",
+    "valor",
+    "fornecedor",
   ]);
   migrateItemSheetAddThresholdColumns_(itemSheet);
+  migrateAddCols_(itemSheet, [
+    "marcaModelo",
+    "numSerie",
+    "dataAquisicao",
+    "fimGarantia",
+    "valor",
+    "fornecedor",
+  ]);
   const userSheet = ensureSheet_(ss, SHEETS.USER, [
     "pinHash",
     "pin",
@@ -735,15 +753,18 @@ function ensureSheets_() {
     "danoMarcadoEm",
     "devolucaoOrigem",
     "pedidoId",
+    "nota",
   ]);
   migrateMovSheetAddEstadoColumn_(movSheet);
-  ensureSheet_(
+  migrateAddCols_(movSheet, ["nota"]);
+  const marqSheet = ensureSheet_(
     ss,
     SHEETS.MARQ,
     movSheet
       .getRange(1, 1, 1, Math.max(movSheet.getLastColumn(), 1))
       .getValues()[0],
   );
+  migrateAddCols_(marqSheet, ["nota"]);
   ensureSheet_(ss, SHEETS.SBASE, [
     "itemId",
     "saldoBase",
@@ -758,7 +779,16 @@ function ensureSheets_() {
     "resultado",
     "detalhe",
   ]);
-  ensureSheet_(ss, SHEETS.DMG, ["movId", "estado", "nota", "atualizadoEm"]);
+  migrateAddCols_(
+    ensureSheet_(ss, SHEETS.DMG, [
+      "movId",
+      "estado",
+      "nota",
+      "atualizadoEm",
+      "anexoUrl",
+    ]),
+    ["anexoUrl"],
+  );
   ensureSheet_(ss, SHEETS.REQ, [
     "id",
     "criadoEm",
@@ -799,6 +829,15 @@ function ensureSheets_() {
   // Colunas acrescentadas para o reporte de bugs (as linhas antigas ficam com estas células vazias).
   migrateAddCols_(fbSheet, ["origem", "contexto", "severidade", "contacto"]);
   ensureSheet_(ss, SHEETS.FAV, ["pinHash", "itemId", "criadoEm"]);
+  ensureSheet_(ss, SHEETS.KIT, [
+    "id",
+    "pinHash",
+    "nome",
+    "turma",
+    "itensJson",
+    "criadoEm",
+    "atualizadoEm",
+  ]);
   migrateAddCols_(
     ensureSheet_(ss, SHEETS.MOB, [
       "id",
@@ -911,6 +950,22 @@ function ensureSheets_() {
     "atualizadoEm",
   ]);
   ensureSheet_(ss, SHEETS.RDANO, RES_DANO_COLS);
+  ensureSheet_(ss, SHEETS.COM, [
+    "id",
+    "criadoEm",
+    "agendadoPara",
+    "enviadoEm",
+    "assunto",
+    "intro",
+    "corpo",
+    "filtroJson",
+    "gruposLabel",
+    "destinatarios",
+    "enviados",
+    "falhados",
+    "estado",
+    "erro",
+  ]);
   // Sementes idempotentes: só escrevem se faltar (nunca reescrevem dados existentes).
   pcSeedConfig_(cfgSheet);
   pcSeedSalas_(ss);
@@ -994,13 +1049,13 @@ function ensureSheet_(ss, name, headers) {
 
 // Versão da estrutura das folhas. SUBIR este valor sempre que o Code.gs ganhar folhas,
 // colunas ou sementes novas: é isso que obriga a refazer a verificação completa.
-const SCHEMA_VERSION = "2026-11-27-a";
+const SCHEMA_VERSION = "2026-12-19-c";
 // Versão do PRÓPRIO CÓDIGO (independente da estrutura das folhas). Sobe sempre que o
 // comportamento do servidor mudar. Vai na resposta da pré-visualização dos e-mails:
 // se não coincidir com a versão que a página espera, o painel avisa que o Apps Script
 // (ou a página) está numa versão antiga — evita depurar alterações que nunca chegaram
 // ao servidor publicado.
-const CODE_REV = "2026-12-19-a";
+const CODE_REV = "2026-12-19-j";
 const SCHEMA_CACHE_KEY = "schema_v";
 const SCHEMA_CACHE_SEC = 6 * 60 * 60; // máximo permitido pelo CacheService
 
@@ -1088,7 +1143,7 @@ function getPinSalt_() {
   if (!s) {
     s = getCfg_("pinSalt");
     if (!s) {
-      s = "cte-inv-pin-muda-me";
+      s = Utilities.getUuid() + "-" + Utilities.getUuid();
       setCfg_("pinSalt", s);
     }
     try {
@@ -1103,7 +1158,7 @@ function getPinSalt_() {
 function getPwSalt_() {
   let s = getCfg_("pwSalt");
   if (!s) {
-    s = "cte-inv-admin-muda-me";
+    s = Utilities.getUuid() + "-" + Utilities.getUuid();
     setCfg_("pwSalt", s);
   }
   return s;
@@ -1142,6 +1197,13 @@ function safeText_(t, max) {
     .trim()
     .slice(0, max || 500);
   return /^[=+\-@]/.test(t) ? " " + t : t;
+}
+// Aceita apenas links http(s) seguros (ex.: Google Drive, foto externa) ou vazio.
+function safeLinkUrl_(u) {
+  const s = String(u == null ? "" : u).trim().slice(0, 500);
+  if (!s) return "";
+  if (!/^https?:\/\/\S+$/i.test(s)) return "";
+  return s;
 }
 function isValidEmail_(e) {
   return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(e || "").trim());
@@ -1252,6 +1314,7 @@ const API_EXPOSTOS = {
   api_kioskDevolucao,
   api_kioskPedido,
   api_kioskDanoDepois,
+  api_kioskReportMissing,
   // --- área do professor ---
   api_profLogin,
   api_profLogout,
@@ -1261,6 +1324,11 @@ const API_EXPOSTOS = {
   api_profDevolver,
   api_profDevolverVarios,
   api_profProlongar,
+  api_profTransferir,
+  api_profSaveKit,
+  api_profDeleteKit,
+  api_profRequisitarKit,
+  api_profDevolverKit,
   api_profToggleFavorito,
   api_profReservar,
   api_profCancelarReserva,
@@ -1271,6 +1339,7 @@ const API_EXPOSTOS = {
   api_adminNeedsSetup,
   api_adminSetup,
   api_adminLogin,
+  api_adminLogout,
   api_adminDashboard,
   api_adminCreateCabinet,
   api_adminDeleteCabinet,
@@ -1299,10 +1368,14 @@ const API_EXPOSTOS = {
   api_adminDeleteEmailModelo,
   api_adminSelectEmailModelo,
   api_adminPreviewEmailModelo,
+  api_adminSaveEmailAssinatura,
   api_adminComunicadoInfo,
   api_adminComunicadoContagem,
   api_adminPreviewComunicado,
   api_adminSendComunicado,
+  api_adminComunicadoHistorico,
+  api_adminScheduleComunicado,
+  api_adminCancelComunicadoAgendado,
   api_adminCreateUser,
   api_adminSendPin,
   api_adminNovoPin,
@@ -1333,7 +1406,9 @@ const API_EXPOSTOS = {
   api_adminEnsureTriggers,
   api_adminCreateComputadores,
   api_adminSetComputadorEstado,
+  api_adminSetComputadoresEstado,
   api_adminDeleteComputador,
+  api_adminFecharSala,
   // --- sessões de utilização (Fase 4) ---
   api_pcInfo,
   api_pcAbrirSessao,
@@ -1423,7 +1498,7 @@ function kioskCriarSessao_(pinHash, nome, role, cabinetId) {
     cab: String(cabinetId || ""),
     at: nowIso_(),
   };
-  cache_().put("k_" + token, JSON.stringify(dados), secTtl_(API_TOKEN_TTL));
+  guardarDuravel_("k_" + token, JSON.stringify(dados), API_TOKEN_TTL);
   return token;
 }
 
@@ -1447,11 +1522,9 @@ function kioskSessao_(token) {
   }
   s.nome = u.nome;
   s.role = u.role;
-  try {
-    cache_().put(chave, JSON.stringify(s), secTtl_(API_TOKEN_TTL));
-  } catch (e) {
-    /* cache opcional */
-  }
+  guardarDuravel_(chave, JSON.stringify(s), API_TOKEN_TTL, {
+    renovar: true,
+  });
   return s;
 }
 // Os tokens são UUIDs; qualquer outra coisa é recusada sem tocar na cache nem nas propriedades.
@@ -1561,6 +1634,100 @@ function api_kioskDanoDepois(token, movId, detalhes) {
   const s = kioskSessao_(token);
   if (!s) return { ok: false, error: "sessao_invalida" };
   return api_reportDamageLater(s.cab, movId, s.pinHash, detalhes);
+}
+
+// Relato rápido no quiosque quando um aluno/professor não encontra fisicamente um item na valência.
+function api_kioskReportMissing(token, itemId, observacao, pedidoId) {
+  const s = kioskSessao_(token);
+  if (!s) return { ok: false, error: "sessao_invalida" };
+  const cab = cabPorId_(s.cab);
+  if (!cab || !cabAtiva_(cab))
+    return { ok: false, error: "armario_indisponivel" };
+  const item = itemPorId_(itemId);
+  if (!item || item.armarioId !== cab.id)
+    return { ok: false, error: "item_fora_da_valencia" };
+
+  const obs = safeText_(observacao, 300).trim();
+  const cache = CacheService.getScriptCache();
+  const pid = /^[0-9a-f-]{20,40}$/i.test(String(pedidoId || ""))
+    ? String(pedidoId)
+    : "";
+  if (pid) {
+    const pidKey = "miss_pid_" + hash_(pid).slice(0, 24);
+    if (cache.get(pidKey)) return { ok: true, duplicado: true };
+    cache.put(pidKey, "1", 180);
+  }
+
+  const dupKey = "miss_ui_" + hash_(s.pinHash + "|" + item.id).slice(0, 24);
+  if (cache.get(dupKey)) return { ok: false, error: "ja_relatado" };
+  cache.put(dupKey, "1", 180);
+
+  const id = newId_();
+  const msg =
+    "Relatado no quiosque: item não encontrado na valência." +
+    (obs ? " Nota: " + obs : "");
+  const origem = "Quiosque (" + cab.nome + ")";
+
+  try {
+    sheet_(SHEETS.FB).appendRow([
+      id,
+      nowIso_(),
+      s.pinHash,
+      s.nome,
+      "em_falta",
+      cab.id,
+      cab.nome,
+      item.nome,
+      msg,
+      "novo",
+      "",
+      origem,
+      "",
+      "alta",
+      "",
+    ]);
+    SpreadsheetApp.flush();
+  } catch (e) {
+    cache.remove(dupKey);
+    throw e;
+  }
+
+  const to = String(
+    getCfg_("emailStockBaixo") ||
+      getCfg_("emailPedidos") ||
+      getCfg_("emailDanificado") ||
+      "",
+  ).trim();
+  if (!to) {
+    logNotification_(
+      "em_falta",
+      "",
+      "ignorado",
+      "Email não configurado (item não encontrado: " + item.nome + ")",
+    );
+  } else {
+    const linhas = [
+      s.nome +
+        " (" +
+        (isProfRole_(s.role) ? "professor" : "aluno") +
+        ") relatou no quiosque que não encontrou o item na valência.",
+      "Valência: " + cab.nome + (cab.sala ? " (" + cab.sala + ")" : ""),
+      "Item: " + item.nome,
+    ];
+    if (obs) linhas.push("Observação: " + obs);
+    sendNotification_(
+      "em_falta",
+      to,
+      "🔍 Item não encontrado — " + item.nome + " (" + cab.nome + ")",
+      linhas.join("\n") +
+        "\n\nAbre o painel de administração → Feedback.\n\n— Notificação automática do Inventário CTE",
+      mailHtml_(
+        "Item não encontrado na valência",
+        linhas.concat(["Abre o painel de administração → Feedback."]),
+      ),
+    );
+  }
+  return { ok: true, id: id };
 }
 
 /* ===================== API PÚBLICA (QUIOSQUE) ===================== */
@@ -2233,46 +2400,26 @@ function notifyDamaged_(cab, item, qty, user, dano, extra) {
     );
     return;
   }
-  sendNotification_(
+  const r = emailAvisoRender_(
     "danificado",
-    email,
-    "⚠️ Equipamento danificado — " +
-      item.nome +
-      (dano.funcional === "nao" ? " (deixou de funcionar)" : ""),
-    damagedIntro_(user, extra) +
-      "\n\n" +
-      "Item: " +
-      item.nome +
-      "\n" +
-      "Valência: " +
-      cab.nome +
-      " (" +
-      cab.sala +
-      ")\n" +
-      "Quantidade: " +
-      qty +
-      " " +
-      unitLabelServer_(item.unidade) +
-      "\n" +
-      "Devolvido por: " +
-      user.nome +
-      " (" +
-      (user.role === "professor" ? "professor" : "aluno") +
-      ")\n" +
-      "Data/hora: " +
-      fmtDatePt_(nowIso_()) +
-      "\n\n" +
-      "Continua funcional? " +
-      funcionalLabelServer_(dano.funcional) +
-      "\n" +
-      "Como ficou danificado: " +
-      (dano.como || "—") +
-      "\n" +
-      "O que aconteceu: " +
-      (dano.ocorrencia || "—") +
-      "\n\n" +
-      "— Notificação automática do Inventário CTE",
+    emailModeloCorpoEmUso_("danificado"),
+    {
+      intro: damagedIntro_(user, extra),
+      item: item.nome,
+      valencia: cab.nome,
+      sala: cab.sala || "",
+      quantidade: qty + " " + unitLabelServer_(item.unidade),
+      utilizador: user.nome,
+      perfil: emailPerfilLabel_(user.role),
+      data: fmtDatePt_(nowIso_()),
+      funcional: funcionalLabelServer_(dano.funcional),
+      estado_curto: dano.funcional === "nao" ? " (deixou de funcionar)" : "",
+      como: dano.como || "—",
+      ocorrencia: dano.ocorrencia || "—",
+    },
+    emailModeloAssuntoEmUso_("danificado"),
   );
+  sendNotification_("danificado", email, r.subject, r.text, r.html);
 }
 
 // "registado como devolvido pelo administrador às 10:00, mas a Ana, às 10:25, assinalou-o como danificado"
@@ -2453,6 +2600,11 @@ function api_adminLogin(password, deviceId) {
   return { ok: true, token: token };
 }
 
+function api_adminLogout(token) {
+  if (tokenValido_(token)) removerDuravel_("admin_" + String(token));
+  return { ok: true };
+}
+
 // Versão da autenticação de administração. Mudar a password sobe a versão: todos os tokens
 // emitidos antes deixam de valer, mesmo que ainda estejam dentro das 6 horas de validade.
 const ADMIN_AUTH_CACHE = "adminauthver";
@@ -2515,6 +2667,12 @@ function api_adminDashboard(token, opts) {
     unidade: i.unidade,
     stockInicial: Number(i.stockInicial) || 0,
     limiteMinimo: Number(i.limiteMinimo) || 0,
+    marcaModelo: i.marcaModelo || "",
+    numSerie: i.numSerie || "",
+    dataAquisicao: i.dataAquisicao || "",
+    fimGarantia: i.fimGarantia || "",
+    valor: i.valor !== undefined && i.valor !== "" ? Number(i.valor) || 0 : "",
+    fornecedor: i.fornecedor || "",
   }));
   const users = rowsToObjects_(sheet_(SHEETS.USER)).map((u) => ({
     nome: u.nome,
@@ -2554,6 +2712,7 @@ function api_adminDashboard(token, opts) {
       prazo: m.prazo || "",
       danoMarcadoEm: m.danoMarcadoEm || "",
       devolucaoOrigem: m.devolucaoOrigem || "",
+      nota: m.nota || "",
     }))
     .sort((a, b) => (b.timestamp || "").localeCompare(a.timestamp || ""));
 
@@ -2602,6 +2761,7 @@ function api_adminDashboard(token, opts) {
         origem: m.origem,
         estadoReparacao: st.estado || "por_avaliar",
         nota: st.nota || "",
+        anexoUrl: st.anexoUrl || "",
         atualizadoEm: st.atualizadoEm || "",
       };
     });
@@ -2716,8 +2876,68 @@ function api_adminDashboard(token, opts) {
         String(a.nome).localeCompare(String(b.nome)),
     );
 
+  const aberturasTail = rowsTail_(sheet_(SHEETS.ABERTURA), PC_TAIL_ABERTURAS);
+  const sessoesTail = rowsTail_(sheet_(SHEETS.SESSAO), PC_TAIL_SESSOES);
+  const nowMsDash = nowD.getTime();
+
+  const sessoesAtivas = sessoesTail
+    .filter((s) => s.estado === "ativa")
+    .map((s) => ({
+      id: s.id,
+      computadorId: s.computadorId || "",
+      computadorNome: s.computadorNome || "",
+      salaId: s.salaId || "",
+      salaNome: s.salaNome || "",
+      alunoNome: s.alunoNome || "",
+      inicio: s.inicio || "",
+      fimPrevisto: s.fimPrevisto || "",
+    }))
+    .sort((a, b) => String(b.inicio).localeCompare(String(a.inicio)));
+
+  const sessCountBySala = {};
+  sessoesAtivas.forEach((s) => {
+    if (s.salaId) sessCountBySala[s.salaId] = (sessCountBySala[s.salaId] || 0) + 1;
+  });
+
+  const aberturasAtivas = aberturasTail
+    .filter((a) => a.estado === "aberta")
+    .map((a) => {
+      const fpMs = a.fimPrevisto ? Date.parse(a.fimPrevisto) : NaN;
+      return {
+        id: a.id,
+        salaId: a.salaId || "",
+        salaNome: a.salaNome || "",
+        motivo: a.motivo || "",
+        abertoPorNome: a.abertoPorNome || "",
+        inicio: a.inicio || "",
+        fimPrevisto: a.fimPrevisto || "",
+        expirada: !isNaN(fpMs) && fpMs <= nowMsDash,
+        sessoesAtivasCount: sessCountBySala[a.salaId] || 0,
+      };
+    })
+    .sort((a, b) => String(b.inicio).localeCompare(String(a.inicio)));
+
+  const aberturasExpiradas = pcAlertasAberturaExpirada_(
+    nowD,
+    aberturasTail,
+    sessoesTail,
+  ).map((x) => ({
+    id: x.id,
+    salaId: x.salaId,
+    salaNome: x.salaNome,
+    motivo: x.motivo,
+    abertoPorNome: x.abertoPorNome,
+    fimPrevisto: x.fimPrevisto,
+    fimEfetivo: x.fimEfetivo,
+    estado: x.estado,
+    expiradaAtiva: x.expiradaAtiva,
+    pcsCount: x.pcsCount,
+    pcsNomes: x.pcsNomes,
+  }));
+
   return {
     ok: true,
+    rev: CODE_REV,
     salas,
     cabinets,
     items,
@@ -2730,6 +2950,9 @@ function api_adminDashboard(token, opts) {
     reservas,
     mobiliario,
     computadores,
+    aberturasAtivas,
+    sessoesAtivas,
+    aberturasExpiradas,
     outstanding: computeOutstanding_(nowD, {
       itemsById: itemsById,
       cabsById: cabsObjById,
@@ -2966,8 +3189,8 @@ function api_adminCreateItems(token, lista) {
     return { ok: true, criados: linhas.length, ignorados: ignorados };
   });
 }
-// Muda o nome e o limite mínimo de um item.
-function api_adminUpdateItem(token, itemId, nome, limiteMinimo) {
+// Muda o nome, o limite mínimo e (opcionalmente) os dados patrimoniais de um item.
+function api_adminUpdateItem(token, itemId, nome, limiteMinimo, meta) {
   if (!checkAdmin_(token)) return { ok: false, error: "sessao_invalida" };
   const sh = sheet_(SHEETS.ITEM);
   const row = rowsToObjects_(sh).find((i) => i.id === itemId);
@@ -2975,8 +3198,23 @@ function api_adminUpdateItem(token, itemId, nome, limiteMinimo) {
   const n = safeText_(nome, 150);
   if (!n.trim()) return { ok: false, error: "campos_em_falta" };
   const headers = sh.getRange(1, 1, 1, sh.getLastColumn()).getValues()[0];
-  const col = headers.indexOf("nome") + 1;
-  if (col > 0) sh.getRange(row._row, col).setValue(n);
+  const setCol = (colName, val) => {
+    const c = headers.indexOf(colName) + 1;
+    if (c > 0) sh.getRange(row._row, c).setValue(val);
+  };
+  setCol("nome", n);
+  if (meta && typeof meta === "object") {
+    if ("marcaModelo" in meta) setCol("marcaModelo", safeText_(meta.marcaModelo, 150));
+    if ("numSerie" in meta) setCol("numSerie", safeText_(meta.numSerie, 100));
+    if ("dataAquisicao" in meta) setCol("dataAquisicao", safeText_(meta.dataAquisicao, 20));
+    if ("fimGarantia" in meta) setCol("fimGarantia", safeText_(meta.fimGarantia, 20));
+    if ("fornecedor" in meta) setCol("fornecedor", safeText_(meta.fornecedor, 150));
+    if ("valor" in meta) {
+      const rawV = String(meta.valor == null ? "" : meta.valor).trim().replace(",", ".");
+      const numV = rawV === "" ? "" : Number(rawV);
+      setCol("valor", rawV !== "" && isFinite(numV) && numV >= 0 ? Math.round(numV * 100) / 100 : "");
+    }
+  }
   SpreadsheetApp.flush();
   listasInvalidar_();
   return api_adminUpdateItemThreshold(token, itemId, limiteMinimo);
@@ -2988,9 +3226,7 @@ function api_adminRestock(token, itemId, quantidade) {
   if (!item) return { ok: false, error: "item_nao_encontrado" };
   const qty = Number(quantidade);
   if (!qty || qty <= 0) return { ok: false, error: "quantidade_invalida" };
-  const cab = rowsToObjects_(sheet_(SHEETS.CAB)).find(
-    (c) => c.id === item.armarioId,
-  );
+  const cab = cabPorId_(item.armarioId);
   const escrita = withStockLock_(function () {
     movAppend_([
       newId_(),
@@ -3308,7 +3544,7 @@ function api_adminReturnAllOutstanding(token, itemPinKeys) {
       });
 
     const sh = sheet_(SHEETS.MOV);
-    let count = 0;
+    const linhas = [];
     const novos = [];
     outstanding.forEach((o) => {
       if (wanted && !wanted[o.itemId + "|" + o.pinHash]) return;
@@ -3328,10 +3564,16 @@ function api_adminReturnAllOutstanding(token, itemPinKeys) {
         o.qty,
         "reposto_admin",
       ];
-      sh.appendRow(linha);
+      linhas.push(linha);
       novos.push(movObjDeLinha_(linha));
-      count++;
     });
+    const count = linhas.length;
+    if (count > 0) {
+      const ultima = sh.getLastRow();
+      const falta = ultima + count - sh.getMaxRows();
+      if (falta > 0) sh.insertRowsAfter(sh.getMaxRows(), falta);
+      sh.getRange(ultima + 1, 1, count, linhas[0].length).setValues(linhas);
+    }
     movInvalidar_();
     if (novos.length) resumoAplicar_(novos);
     if (count > 0) SpreadsheetApp.flush();
@@ -3506,17 +3748,123 @@ function generateUniquePin_(usedHashes, saltOpt, usedPlain) {
   return null;
 }
 
-/* ===================== MODELOS DE EMAIL DO PIN ===================== */
-// Partes FIXAS (iguais em todos os emails de PIN): introdução com o PIN e assinatura.
-// Parte configurável: assunto + mensagem extra, por modelo, para alunos e professores.
-// Modelos em Config → emailModelosPin; escolha em uso: emailModeloAluno / emailModeloProfessor.
-// Variáveis: {{nome}} {{pin}} {{link}} {{perfil}}.
-// Corpo extra: linha a começar por "- " = lista, "1. " = lista numerada, **negrito**,
-// e uma linha em branco separa parágrafos (ver emailMarkdownParaHtml_).
-const EMAIL_MODELOS_MAX = 30;
+/* ===================== MODELOS DE EMAIL E ASSINATURA ===================== */
+// Modelos configuráveis para e-mails de PIN (aluno/professor) e avisos automáticos
+// (atraso, aviso preventivo, decisão de pedido, equipamento danificado).
+// A assinatura é configurável em Definições (chave "emailAssinatura") e usada em todos os e-mails.
+const EMAIL_MODELOS_MAX = 50;
 const EMAIL_PIN_ASSUNTO = "O teu acesso ao Inventário CTE";
 const EMAIL_PIN_ASSINATURA =
   "Coordenação CTE\nMensagem automática do Inventário CTE";
+
+const EMAIL_MODELO_TIPOS = [
+  "aluno",
+  "professor",
+  "atraso",
+  "prazo_proximo",
+  "pedido_aceite",
+  "pedido_recusado",
+  "danificado",
+];
+
+const EMAIL_AVISO_ASSUNTOS = {
+  atraso: "⏰ Material em atraso — Inventário CTE",
+  prazo_proximo: "⏳ Prazo de devolução a terminar — Inventário CTE",
+  pedido_aceite: "✅ O teu pedido foi aceite — {{item}}",
+  pedido_recusado: "❌ O teu pedido foi recusado — {{item}}",
+  danificado: "⚠️ Equipamento danificado — {{item}}{{estado_curto}}",
+};
+
+const EMAIL_AVISO_CORPOS = {
+  atraso:
+    "Olá, **{{nome}}**.\n\n" +
+    "Tens material por devolver, já fora do prazo:\n\n" +
+    "{{itens}}\n\n" +
+    "Devolve-o assim que possível, no quiosque da valência, ou fala com o responsável se precisares de mais tempo.",
+  prazo_proximo:
+    "Olá, **{{nome}}**.\n\n" +
+    "Lembrete preventivo: tens material cujo prazo de devolução termina em breve:\n\n" +
+    "{{itens}}\n\n" +
+    "Devolve no quiosque da valência, na Área do Professor, ou prolonga o prazo se ainda precisares dele.",
+  pedido_aceite:
+    "Olá, **{{nome}}**!\n\n" +
+    "O teu pedido de requisição prolongada foi aceite.\n\n" +
+    "- **Pedido:** {{quantidade}} un de \"{{item}}\" ({{valencia}}) durante {{dias}} dias.\n" +
+    "- **Devolução até:** {{prazo}}\n\n" +
+    "{{nota}}\n\n" +
+    "Podes levantar o equipamento na respetiva valência.",
+  pedido_recusado:
+    "Olá, **{{nome}}**.\n\n" +
+    "Não foi possível aceitar o teu pedido de requisição prolongada.\n\n" +
+    "- **Pedido:** {{quantidade}} un de \"{{item}}\" ({{valencia}}) durante {{dias}} dias.\n\n" +
+    "{{nota}}",
+  danificado:
+    "{{intro}}\n\n" +
+    "- **Item:** {{item}}\n" +
+    "- **Valência:** {{valencia}} ({{sala}})\n" +
+    "- **Quantidade:** {{quantidade}}\n" +
+    "- **Devolvido por:** {{utilizador}} ({{perfil}})\n" +
+    "- **Data/hora:** {{data}}\n\n" +
+    "**Detalhes do dano**\n" +
+    "- **Continua funcional?** {{funcional}}\n" +
+    "- **Como ficou danificado:** {{como}}\n" +
+    "- **O que aconteceu:** {{ocorrencia}}",
+};
+
+function emailModeloTipoValido_(tipo) {
+  const t = String(tipo || "").trim();
+  return EMAIL_MODELO_TIPOS.indexOf(t) !== -1 ? t : "";
+}
+function emailEhPinTipo_(tipo) {
+  return tipo === "aluno" || tipo === "professor";
+}
+function emailAssinaturaTexto_() {
+  const raw = String(getCfg_("emailAssinatura") || "")
+    .replace(/\r/g, "")
+    .split("\n")
+    .map((l) => l.trimEnd())
+    .join("\n")
+    .trim();
+  return raw ? raw.slice(0, 500) : EMAIL_PIN_ASSINATURA;
+}
+function emailAssinaturaHtml_() {
+  const linhas = emailAssinaturaTexto_()
+    .split("\n")
+    .map((l) => l.trim())
+    .filter(Boolean);
+  if (!linhas.length) return "";
+  const primeira = '<b style="color:#1a1a1a">' + escapeHtml_(linhas[0]) + "</b>";
+  const resto = linhas
+    .slice(1)
+    .map(
+      (l) =>
+        '<span style="color:#8A8F98;font-size:12px">' + escapeHtml_(l) + "</span>",
+    )
+    .join("<br>");
+  return (
+    '<p style="margin:22px 0 0 0;padding-top:14px;border-top:1px solid #E5E7EB">' +
+    primeira +
+    (resto ? "<br>" + resto : "") +
+    "</p>"
+  );
+}
+function api_adminSaveEmailAssinatura(token, assinatura) {
+  if (!checkAdmin_(token)) return { ok: false, error: "sessao_invalida" };
+  const val = String(assinatura == null ? "" : assinatura)
+    .replace(/\r/g, "")
+    .split("\n")
+    .map((l) => l.trimEnd())
+    .join("\n")
+    .trim();
+  if (val.length > 500) return { ok: false, error: "assinatura_invalida" };
+  setCfg_("emailAssinatura", val);
+  return {
+    ok: true,
+    assinatura: emailAssinaturaTexto_(),
+    assinaturaHtml: emailAssinaturaHtml_(),
+    padrao: EMAIL_PIN_ASSINATURA,
+  };
+}
 
 function emailPinEnvelope_() {
   return {
@@ -3526,7 +3874,7 @@ function emailPinEnvelope_() {
       "Foi criado o teu acesso ao Inventário CTE (Centro Tecnológico Especializado · AgEÍlhavo).\n\n" +
       "O teu PIN pessoal é:\n{{pin}}\n" +
       "O PIN é pessoal — não o partilhes com ninguém.",
-    assinatura: EMAIL_PIN_ASSINATURA,
+    assinatura: emailAssinaturaTexto_(),
   };
 }
 
@@ -3557,14 +3905,20 @@ function emailPinCorpoPadrao_(tipo) {
     "3. Escolhe Requisitar ou Devolvidos."
   );
 }
+function emailModeloAssuntoPadrao_(tipo) {
+  if (emailEhPinTipo_(tipo)) return EMAIL_PIN_ASSUNTO;
+  return EMAIL_AVISO_ASSUNTOS[tipo] || EMAIL_PIN_ASSUNTO;
+}
+function emailModeloCorpoPadrao_(tipo) {
+  if (emailEhPinTipo_(tipo)) return emailPinCorpoPadrao_(tipo);
+  return EMAIL_AVISO_CORPOS[tipo] || "";
+}
 
 function emailModelosLer_() {
   try {
     const a = JSON.parse(getCfg_("emailModelosPin") || "[]");
     return Array.isArray(a)
-      ? a.filter(
-          (m) => m && m.id && (m.tipo === "aluno" || m.tipo === "professor"),
-        )
+      ? a.filter((m) => m && m.id && emailModeloTipoValido_(m.tipo))
       : [];
   } catch (e) {
     return [];
@@ -3574,26 +3928,39 @@ function emailModelosGravar_(arr) {
   setCfg_("emailModelosPin", JSON.stringify(arr));
 }
 function emailModeloSelKey_(tipo) {
-  return tipo === "professor" ? "emailModeloProfessor" : "emailModeloAluno";
+  if (tipo === "aluno") return "emailModeloAluno";
+  if (tipo === "professor") return "emailModeloProfessor";
+  return "emailModelo_" + tipo;
 }
 // Devolve o modelo escolhido para o tipo, ou null se estiver o padrão (ou o modelo já não existir).
 function emailModeloEscolhido_(tipo) {
-  const id = String(getCfg_(emailModeloSelKey_(tipo)) || "");
+  const t = emailModeloTipoValido_(tipo);
+  if (!t) return null;
+  const id = String(getCfg_(emailModeloSelKey_(t)) || "");
   if (!id || id === "padrao") return null;
-  return emailModelosLer_().find((m) => m.id === id && m.tipo === tipo) || null;
+  return emailModelosLer_().find((m) => m.id === id && m.tipo === t) || null;
 }
 // Assunto efetivo do modelo. Modelos antigos não têm "assunto": usam o assunto padrão.
 function emailModeloAssunto_(m) {
   const a = String((m && m.assunto) || "")
     .replace(/[\r\n]+/g, " ")
     .trim();
-  return a || EMAIL_PIN_ASSUNTO;
+  const tipo = m ? emailModeloTipoValido_(m.tipo) : "";
+  return a || emailModeloAssuntoPadrao_(tipo || "aluno");
 }
 // Corpo variável efetivo do modelo. "corpo" é o nome antigo, mantido por compatibilidade.
 function emailModeloCorpo_(m) {
   return String(
     (m && (m.corpoVariavel !== undefined ? m.corpoVariavel : m.corpo)) || "",
   );
+}
+function emailModeloAssuntoEmUso_(tipo) {
+  const m = emailModeloEscolhido_(tipo);
+  return m ? emailModeloAssunto_(m) : emailModeloAssuntoPadrao_(tipo);
+}
+function emailModeloCorpoEmUso_(tipo) {
+  const m = emailModeloEscolhido_(tipo);
+  return m ? emailModeloCorpo_(m) : emailModeloCorpoPadrao_(tipo);
 }
 function emailPerfilLabel_(role) {
   return role === "professor"
@@ -3606,10 +3973,13 @@ function emailPerfilLabel_(role) {
 }
 
 function emailVarsSub_(s, v) {
-  return String(s || "").replace(
-    /\{\{\s*(nome|pin|link|perfil)\s*\}\}/gi,
-    (x, k) => String(v[k.toLowerCase()] || ""),
-  );
+  v = v || {};
+  return String(s || "").replace(/\{\{\s*([a-z0-9_]+)\s*\}\}/gi, (x, k) => {
+    const key = String(k || "").toLowerCase();
+    return Object.prototype.hasOwnProperty.call(v, key)
+      ? String(v[key] == null ? "" : v[key])
+      : "";
+  });
 }
 function emailMarkdownParaHtml_(corpo, v) {
   v = v || {};
@@ -3645,6 +4015,24 @@ function emailMarkdownParaHtml_(corpo, v) {
       fecharLista();
       return;
     }
+    if (/^\{\{\s*nota\s*\}\}$/i.test(t) && !String(v.nota || "").trim()) {
+      return;
+    }
+    if (
+      /^\{\{\s*itens\s*\}\}$/i.test(t) &&
+      Array.isArray(v.itensLista) &&
+      v.itensLista.length
+    ) {
+      fecharPar();
+      fecharLista();
+      out +=
+        '<ul style="' +
+        LISTA +
+        '">' +
+        v.itensLista.map((item) => "<li>" + escapeHtml_(item) + "</li>").join("") +
+        "</ul>";
+      return;
+    }
     let m = /^-\s+(.+)$/.exec(t);
     if (m) {
       fecharPar();
@@ -3673,8 +4061,8 @@ function emailMarkdownParaHtml_(corpo, v) {
   fecharPar();
   fecharLista();
   const linkEsc = escapeHtml_(v.link || "").replace(/"/g, "&quot;");
-  return out.replace(/\{\{\s*(nome|pin|link|perfil)\s*\}\}/gi, (x, k) => {
-    k = k.toLowerCase();
+  return out.replace(/\{\{\s*([a-z0-9_]+)\s*\}\}/gi, (x, k) => {
+    k = String(k || "").toLowerCase();
     if (k === "pin")
       return (
         "<span style=\"display:inline-block;font-size:34px;font-weight:bold;letter-spacing:8px;font-family:Consolas,'Courier New',monospace;color:" +
@@ -3693,8 +4081,11 @@ function emailMarkdownParaHtml_(corpo, v) {
         escapeHtml_(v.link || "") +
         "</a>"
       );
-    if (k === "nome") return "<b>" + escapeHtml_(v.nome || "") + "</b>";
-    return escapeHtml_(v.perfil || "");
+    if (k === "nome" || k === "utilizador")
+      return "<b>" + escapeHtml_(v[k] || "") + "</b>";
+    return Object.prototype.hasOwnProperty.call(v, k)
+      ? escapeHtml_(v[k] == null ? "" : v[k])
+      : "";
   });
 }
 function emailWrapHtml_(inner) {
@@ -3702,13 +4093,6 @@ function emailWrapHtml_(inner) {
     '<div style="font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:1.55;color:#1a1a1a;text-align:left">' +
     inner +
     "</div>"
-  );
-}
-function emailAssinaturaHtml_() {
-  return (
-    '<p style="margin:22px 0 0 0;padding-top:14px;border-top:1px solid #E5E7EB">' +
-    '<b style="color:#1a1a1a">Coordenação CTE</b><br>' +
-    '<span style="color:#8A8F98;font-size:12px">Mensagem automática do Inventário CTE</span></p>'
   );
 }
 // Introdução fixa, já com os valores reais (ou de exemplo na pré-visualização).
@@ -3730,7 +4114,68 @@ function emailIntroHtml_(v) {
   );
 }
 function emailExemploVars_(tipo) {
-  const prof = tipo === "professor";
+  const t = emailModeloTipoValido_(tipo) || "aluno";
+  if (t === "atraso") {
+    const linhas = [
+      '2 un de "Multímetro digital" (Armário 1 — Eletrónica) — devia ter sido devolvido até 18/12/2026 17:00',
+      '1 un de "Placa Arduino Uno" (Armário 2 — Robótica) — devia ter sido devolvido até 19/12/2026 10:00',
+    ];
+    return {
+      nome: "Miguel Exemplo",
+      itens: linhas.map((l) => "- " + l).join("\n"),
+      itensLista: linhas,
+      link: getAppUrl_(),
+    };
+  }
+  if (t === "prazo_proximo") {
+    const linhas = [
+      '1 un de "Osciloscópio portátil" (Armário 1 — Eletrónica) — prazo termina 19/12/2026 17:00',
+    ];
+    return {
+      nome: "Ana Exemplo",
+      itens: linhas.map((l) => "- " + l).join("\n"),
+      itensLista: linhas,
+      link: getAppUrl_() + "?prof=1",
+    };
+  }
+  if (t === "pedido_aceite") {
+    return {
+      nome: "Miguel Exemplo",
+      item: "Placa Arduino Uno",
+      valencia: "Armário 2 — Robótica",
+      quantidade: "3",
+      dias: "5",
+      prazo: "24/12/2026 17:00",
+      nota: "Nota do responsável: Levanta na bancada B antes da aula.",
+    };
+  }
+  if (t === "pedido_recusado") {
+    return {
+      nome: "Miguel Exemplo",
+      item: "Impressora 3D portátil",
+      valencia: "FabLab — Impressão 3D",
+      quantidade: "1",
+      dias: "7",
+      nota: "Nota do responsável: O equipamento vai estar reservado para exame nessa semana.",
+    };
+  }
+  if (t === "danificado") {
+    return {
+      intro: "Foi assinalado como danificado ao ser devolvido:",
+      item: "Multímetro digital",
+      valencia: "Armário 1 — Eletrónica",
+      sala: "Sala 2.04",
+      quantidade: "1 un",
+      utilizador: "Miguel Exemplo",
+      perfil: "aluno",
+      data: "19/12/2026 11:30",
+      funcional: "Não (deixou de funcionar)",
+      estado_curto: " (deixou de funcionar)",
+      como: "Cabo da ponta de prova partido junto à ficha",
+      ocorrencia: "Ao arrumar o cabo, a ficha soltou-se.",
+    };
+  }
+  const prof = t === "professor";
   return {
     nome: prof ? "Ana Exemplo" : "Miguel Exemplo",
     pin: "4827",
@@ -3753,29 +4198,64 @@ function emailPinRender_(corpoVariavel, v, assunto) {
       ? "\n\n" + emailVarsSub_(extra.replace(/\*\*(.+?)\*\*/g, "$1"), v)
       : "") +
     "\n\n--\n" +
-    env.assinatura;
+    emailAssinaturaTexto_();
   const subject =
     emailVarsSub_(String(assunto || env.assunto), v)
       .replace(/[\r\n]+/g, " ")
       .trim() || env.assunto;
   return { subject: subject, text: texto, html: emailWrapHtml_(html) };
 }
+function emailAvisoRender_(tipo, corpoVariavel, v, assunto) {
+  const t = emailModeloTipoValido_(tipo) || "atraso";
+  v = v || {};
+  const defAssunto = emailModeloAssuntoPadrao_(t);
+  const corpoRaw =
+    corpoVariavel !== undefined && corpoVariavel !== null
+      ? String(corpoVariavel).replace(/\r/g, "").trim()
+      : emailModeloCorpoPadrao_(t);
+  const htmlBody = emailMarkdownParaHtml_(corpoRaw, v);
+  const html = emailWrapHtml_(htmlBody + emailAssinaturaHtml_());
+  const corpoPlano = corpoRaw
+    .replace(/\r/g, "")
+    .split("\n")
+    .filter((l) => {
+      const tr = l.trim();
+      if (/^\{\{\s*nota\s*\}\}$/i.test(tr) && !String(v.nota || "").trim())
+        return false;
+      return true;
+    })
+    .join("\n")
+    .replace(/\*\*(.+?)\*\*/g, "$1");
+  const texto =
+    emailVarsSub_(corpoPlano, v)
+      .replace(/\n{3,}/g, "\n\n")
+      .trim() +
+    "\n\n--\n" +
+    emailAssinaturaTexto_();
+  const subject =
+    emailVarsSub_(String(assunto || defAssunto), v)
+      .replace(/[\r\n]+/g, " ")
+      .trim() || emailVarsSub_(defAssunto, v);
+  return { subject: subject, text: texto, html: html };
+}
 function emailPinCorpoEmUso_(tipo) {
-  const m = emailModeloEscolhido_(tipo);
-  return m ? emailModeloCorpo_(m) : emailPinCorpoPadrao_(tipo);
+  return emailModeloCorpoEmUso_(tipo);
 }
 function emailPinAssuntoEmUso_(tipo) {
-  const m = emailModeloEscolhido_(tipo);
-  return m ? emailModeloAssunto_(m) : EMAIL_PIN_ASSUNTO;
+  return emailModeloAssuntoEmUso_(tipo);
 }
 function emailModeloValidar_(m) {
   m = m || {};
+  const tipo = emailModeloTipoValido_(m.tipo);
   const o = {
     id: String(m.id || "").trim(),
     nome: String(m.nome || "").trim(),
-    tipo:
-      m.tipo === "professor" ? "professor" : m.tipo === "aluno" ? "aluno" : "",
-    assunto: String(m.assunto !== undefined ? m.assunto : EMAIL_PIN_ASSUNTO)
+    tipo: tipo,
+    assunto: String(
+      m.assunto !== undefined
+        ? m.assunto
+        : emailModeloAssuntoPadrao_(tipo || "aluno"),
+    )
       .replace(/[\r\n]+/g, " ")
       .trim(),
     corpoVariavel: String(
@@ -3789,6 +4269,8 @@ function emailModeloValidar_(m) {
   if (!o.assunto || o.assunto.length > 150)
     return { error: "assunto_invalido" };
   if (o.corpoVariavel.length > 5000) return { error: "corpo_invalido" };
+  if (!emailEhPinTipo_(o.tipo) && !o.corpoVariavel)
+    return { error: "corpo_invalido" };
   return { modelo: o };
 }
 
@@ -3825,29 +4307,34 @@ function api_adminGetEmailModelos(token) {
       corpoVariavel: emailModeloCorpo_(m),
     }),
   );
-  const sel = (tipo) => {
+  const selecoes = {};
+  const padroes = {};
+  const assuntosPadrao = {};
+  EMAIL_MODELO_TIPOS.forEach((tipo) => {
     const id = String(getCfg_(emailModeloSelKey_(tipo)) || "");
-    return id &&
-      id !== "padrao" &&
-      modelos.some((m) => m.id === id && m.tipo === tipo)
-      ? id
-      : "padrao";
-  };
+    selecoes[tipo] =
+      id && id !== "padrao" && modelos.some((m) => m.id === id && m.tipo === tipo)
+        ? id
+        : "padrao";
+    padroes[tipo] = emailModeloCorpoPadrao_(tipo);
+    assuntosPadrao[tipo] = emailModeloAssuntoPadrao_(tipo);
+  });
   const env = emailPinEnvelope_();
   const exemplo = emailExemploVars_("aluno");
   return {
     ok: true,
     modelos: modelos,
-    selAluno: sel("aluno"),
-    selProfessor: sel("professor"),
+    selAluno: selecoes.aluno,
+    selProfessor: selecoes.professor,
+    selecoes: selecoes,
     envelope: Object.assign({}, env, {
       introHtml: emailIntroHtml_(exemplo),
       assinaturaHtml: emailAssinaturaHtml_(),
     }),
-    padroes: {
-      aluno: emailPinCorpoPadrao_("aluno"),
-      professor: emailPinCorpoPadrao_("professor"),
-    },
+    assinatura: emailAssinaturaTexto_(),
+    assinaturaPadrao: EMAIL_PIN_ASSINATURA,
+    padroes: padroes,
+    assuntosPadrao: assuntosPadrao,
     max: EMAIL_MODELOS_MAX,
   };
 }
@@ -3898,7 +4385,7 @@ function api_adminDeleteEmailModelo(token, id) {
     const m = lista.find((x) => x.id === id);
     if (!m) return { ok: false, error: "nao_encontrado" };
     emailModelosGravar_(lista.filter((x) => x.id !== id));
-    ["aluno", "professor"].forEach((t) => {
+    EMAIL_MODELO_TIPOS.forEach((t) => {
       if (String(getCfg_(emailModeloSelKey_(t)) || "") === id)
         setCfg_(emailModeloSelKey_(t), "padrao");
     });
@@ -3909,20 +4396,20 @@ function api_adminDeleteEmailModelo(token, id) {
 }
 function api_adminSelectEmailModelo(token, tipo, id) {
   if (!checkAdmin_(token)) return { ok: false, error: "sessao_invalida" };
-  if (tipo !== "aluno" && tipo !== "professor")
-    return { ok: false, error: "tipo_invalido" };
+  const t = emailModeloTipoValido_(tipo);
+  if (!t) return { ok: false, error: "tipo_invalido" };
   id = String(id || "padrao");
   if (
     id !== "padrao" &&
-    !emailModelosLer_().some((m) => m.id === id && m.tipo === tipo)
+    !emailModelosLer_().some((m) => m.id === id && m.tipo === t)
   )
     return { ok: false, error: "nao_encontrado" };
-  setCfg_(emailModeloSelKey_(tipo), id);
+  setCfg_(emailModeloSelKey_(t), id);
   return { ok: true };
 }
 function api_adminPreviewEmailModelo(token, modelo) {
   if (!checkAdmin_(token)) return { ok: false, error: "sessao_invalida" };
-  const tipo = (modelo && modelo.tipo) === "professor" ? "professor" : "aluno";
+  const tipo = emailModeloTipoValido_(modelo && modelo.tipo) || "aluno";
   let assunto;
   if (modelo && modelo.assunto !== undefined) {
     assunto = String(modelo.assunto || "")
@@ -3931,7 +4418,7 @@ function api_adminPreviewEmailModelo(token, modelo) {
     if (!assunto || assunto.length > 150)
       return { ok: false, error: "assunto_invalido" };
   } else {
-    assunto = emailPinAssuntoEmUso_(tipo);
+    assunto = emailModeloAssuntoEmUso_(tipo);
   }
   let extra = "";
   if (
@@ -3946,10 +4433,15 @@ function api_adminPreviewEmailModelo(token, modelo) {
       .replace(/\r/g, "")
       .trim();
     if (extra.length > 5000) return { ok: false, error: "corpo_invalido" };
+    if (!emailEhPinTipo_(tipo) && !extra)
+      return { ok: false, error: "corpo_invalido" };
   } else {
-    extra = emailPinCorpoEmUso_(tipo);
+    extra = emailModeloCorpoEmUso_(tipo);
   }
-  const r = emailPinRender_(extra, emailExemploVars_(tipo), assunto);
+  const exVars = emailExemploVars_(tipo);
+  const r = emailEhPinTipo_(tipo)
+    ? emailPinRender_(extra, exVars, assunto)
+    : emailAvisoRender_(tipo, extra, exVars, assunto);
   return {
     ok: true,
     rev: CODE_REV,
@@ -4267,7 +4759,7 @@ function comunicadoRender_(assunto, intro, corpo) {
     "\n\n" +
     comunicadoTextoPlano_(corpo) +
     "\n\n--\n" +
-    EMAIL_PIN_ASSINATURA +
+    emailAssinaturaTexto_() +
     "\n\n" +
     RODAPE_COM;
   return { assunto: assunto, text: texto, html: html };
@@ -4301,6 +4793,77 @@ function comunicadoSemEnderecos_(texto) {
     "(endereço oculto)",
   );
 }
+// Descrição legível dos destinatários selecionados (sem endereços nem nomes individuais em massa).
+function comunicadoGruposLabel_(f) {
+  f = comunicadoFiltroNormalizar_(f);
+  const todosGrupos = COMUNICADO_GRUPOS.map((g) => g.role);
+  const semExcecoes = !f.incluir.length && !f.excluir.length;
+  if (
+    semExcecoes &&
+    todosGrupos.every((r) => f.grupos.indexOf(r) !== -1)
+  ) {
+    return "Todos os utilizadores";
+  }
+  const nomes = f.grupos.map((r) => {
+    const g = COMUNICADO_GRUPOS.find((x) => x.role === r);
+    return g ? g.nome : r;
+  });
+  const partes = [];
+  if (nomes.length) partes.push(nomes.join(", "));
+  if (f.incluir.length)
+    partes.push("+" + f.incluir.length + " específico(s)");
+  if (f.excluir.length)
+    partes.push("-" + f.excluir.length + " excluído(s)");
+  return partes.length ? partes.join(" · ") : "Seleção personalizada";
+}
+function comunicadoHistoricoLer_() {
+  const rows = rowsToObjects_(sheet_(SHEETS.COM));
+  return rows
+    .map((r) => ({
+      id: String(r.id || ""),
+      criadoEm: String(r.criadoEm || ""),
+      agendadoPara: String(r.agendadoPara || ""),
+      enviadoEm: String(r.enviadoEm || ""),
+      assunto: String(r.assunto || ""),
+      intro: String(r.intro || ""),
+      corpo: String(r.corpo || ""),
+      gruposLabel: String(r.gruposLabel || ""),
+      destinatarios: Number(r.destinatarios) || 0,
+      enviados: Number(r.enviados) || 0,
+      falhados: Number(r.falhados) || 0,
+      estado: String(r.estado || ""),
+      erro: comunicadoSemEnderecos_(r.erro || ""),
+    }))
+    .filter((r) => r.id)
+    .sort((a, b) => {
+      const da = b.enviadoEm || b.agendadoPara || b.criadoEm || "";
+      const db = a.enviadoEm || a.agendadoPara || a.criadoEm || "";
+      return da.localeCompare(db);
+    })
+    .slice(0, 80);
+}
+function comunicadoHistoricoRegistar_(reg) {
+  const sh = sheet_(SHEETS.COM);
+  const id = reg.id || newId_();
+  sh.appendRow([
+    id,
+    reg.criadoEm || nowIso_(),
+    reg.agendadoPara || "",
+    reg.enviadoEm || "",
+    reg.assunto || "",
+    reg.intro || "",
+    reg.corpo || "",
+    reg.filtroJson || "",
+    reg.gruposLabel || "",
+    Number(reg.destinatarios) || 0,
+    Number(reg.enviados) || 0,
+    Number(reg.falhados) || 0,
+    reg.estado || "",
+    comunicadoSemEnderecos_(reg.erro || ""),
+  ]);
+  SpreadsheetApp.flush();
+  return id;
+}
 // Um lote = uma mensagem com todos os destinatários em BCC.
 function comunicadoEnviarLote_(para, bcc, assunto, texto, html) {
   try {
@@ -4330,6 +4893,74 @@ function comunicadoEnviarLote_(para, bcc, assunto, texto, html) {
     );
     return { ok: false, error: detalhe };
   }
+}
+function comunicadoEnviarCore_(v, dest) {
+  const previstos = dest.list.length;
+  const quotaInicial = emailQuota_();
+  if (quotaInicial !== null && quotaInicial <= 0) {
+    return {
+      ok: false,
+      error: "quota_esgotada",
+      previstos: previstos,
+      quota: 0,
+    };
+  }
+  const r = comunicadoRender_(v.assunto, v.intro, v.corpo);
+  const lotes = comunicadoLotes_(dest.list);
+  const remetente = comunicadoRemetente_();
+  let enviados = 0,
+    falhados = 0,
+    interrompidos = 0,
+    lotesOk = 0,
+    lotesFalhados = 0,
+    ultimoErro = "";
+  let quota = quotaInicial;
+  const t0 = Date.now();
+
+  for (let i = 0; i < lotes.length; i++) {
+    const lote = lotes[i];
+    if (Date.now() - t0 > 270000 || (quota !== null && quota < lote.length)) {
+      for (let j = i; j < lotes.length; j++) interrompidos += lotes[j].length;
+      break;
+    }
+    let para = remetente;
+    let bcc = lote.map((u) => u.email);
+    if (!para) {
+      para = bcc[0];
+      bcc = bcc.slice(1);
+    }
+    const s = comunicadoEnviarLote_(para, bcc, r.assunto, r.text, r.html);
+    if (s.ok) {
+      enviados += lote.length;
+      lotesOk++;
+    } else {
+      falhados += lote.length;
+      lotesFalhados++;
+      if (!ultimoErro && s.error) ultimoErro = s.error;
+    }
+    if (quota !== null)
+      quota = Math.max(0, quota - lote.length - (remetente ? 1 : 0));
+    Utilities.sleep(250);
+  }
+
+  const estado =
+    falhados || interrompidos ? (enviados ? "parcial" : "falhou") : "aceite";
+  return {
+    ok: true,
+    estado: estado,
+    previstos: previstos,
+    enviados: enviados,
+    falhados: falhados,
+    interrompidos: interrompidos,
+    lotes: lotes.length,
+    lotesOk: lotesOk,
+    lotesFalhados: lotesFalhados,
+    semEmail: dest.semEmail,
+    quota: emailQuota_(),
+    pedidoAceite: enviados > 0,
+    entregaConfirmada: false,
+    erro: ultimoErro,
+  };
 }
 function comunicadoChaveEnvio_(envioId, v, f) {
   let id = String(envioId || "")
@@ -4367,6 +4998,7 @@ function api_adminComunicadoInfo(token) {
   if (!checkAdmin_(token)) return { ok: false, error: "sessao_invalida" };
   const base = comunicadoBase_();
   const n = base.list.length;
+  const sig = emailAssinaturaTexto_();
   return {
     ok: true,
     destinatarios: n,
@@ -4374,13 +5006,17 @@ function api_adminComunicadoInfo(token) {
     lotes: n ? Math.ceil(n / COMUNICADO_BCC_POR_LOTE) : 0,
     loteMax: COMUNICADO_BCC_POR_LOTE,
     quota: emailQuota_(),
+    triggers: triggerStatus_(),
+    tz: Session.getScriptTimeZone(),
     limites: {
       assunto: COMUNICADO_MAX_ASSUNTO,
       intro: COMUNICADO_MAX_INTRO,
       corpo: COMUNICADO_MAX_CORPO,
     },
-    assinatura: EMAIL_PIN_ASSINATURA.split("\n"),
+    assinatura: sig.split("\n"),
+    assinaturaTexto: sig,
     assinaturaHtml: emailAssinaturaHtml_(),
+    historico: comunicadoHistoricoLer_(),
     // Para o filtro da interface: contagens por grupo e nomes (nunca endereços).
     grupos: COMUNICADO_GRUPOS.map((g) => ({
       role: g.role,
@@ -4395,6 +5031,16 @@ function api_adminComunicadoInfo(token) {
         if (ra !== rb) return ra - rb;
         return String(a.nome).localeCompare(String(b.nome), "pt");
       }),
+  };
+}
+
+function api_adminComunicadoHistorico(token) {
+  if (!checkAdmin_(token)) return { ok: false, error: "sessao_invalida" };
+  return {
+    ok: true,
+    historico: comunicadoHistoricoLer_(),
+    triggers: triggerStatus_(),
+    tz: Session.getScriptTimeZone(),
   };
 }
 
@@ -4451,16 +5097,6 @@ function api_adminSendComunicado(
   const anterior = comunicadoRespostaGuardada_(cache, chave);
   if (anterior) return anterior;
 
-  const quotaInicial = emailQuota_();
-  if (quotaInicial !== null && quotaInicial <= 0) {
-    return {
-      ok: false,
-      error: "quota_esgotada",
-      previstos: previstos,
-      quota: 0,
-    };
-  }
-
   const lock = LockService.getScriptLock();
   if (!lock.tryLock(20000))
     return { ok: false, error: "ocupado", previstos: previstos };
@@ -4469,66 +5105,216 @@ function api_adminSendComunicado(
     const repetido = comunicadoRespostaGuardada_(cache, chave);
     if (repetido) return repetido;
 
-    const r = comunicadoRender_(v.assunto, v.intro, v.corpo);
-    const lotes = comunicadoLotes_(dest.list);
-    const remetente = comunicadoRemetente_();
-    let enviados = 0,
-      falhados = 0,
-      interrompidos = 0,
-      lotesOk = 0,
-      lotesFalhados = 0;
-    let quota = quotaInicial;
-    const t0 = Date.now();
+    const resposta = comunicadoEnviarCore_(v, dest);
+    if (!resposta.ok) return resposta;
 
-    for (let i = 0; i < lotes.length; i++) {
-      const lote = lotes[i];
-      if (Date.now() - t0 > 270000 || (quota !== null && quota < lote.length)) {
-        for (let j = i; j < lotes.length; j++) interrompidos += lotes[j].length;
-        break;
-      }
-      let para = remetente;
-      let bcc = lote.map((u) => u.email);
-      // Último recurso (sem conta remetente nem email configurado): um único endereço
-      // em "Para" e os restantes em BCC — nunca a lista toda exposta.
-      if (!para) {
-        para = bcc[0];
-        bcc = bcc.slice(1);
-      }
-      const s = comunicadoEnviarLote_(para, bcc, r.assunto, r.text, r.html);
-      if (s.ok) {
-        enviados += lote.length;
-        lotesOk++;
-      } else {
-        falhados += lote.length;
-        lotesFalhados++;
-      }
-      if (quota !== null)
-        quota = Math.max(0, quota - lote.length - (remetente ? 1 : 0));
-      Utilities.sleep(250);
-    }
-
-    const estado =
-      falhados || interrompidos ? (enviados ? "parcial" : "falhou") : "aceite";
-    const resposta = {
-      ok: true,
-      estado: estado,
-      previstos: previstos,
-      enviados: enviados,
-      falhados: falhados,
-      interrompidos: interrompidos,
-      lotes: lotes.length,
-      lotesOk: lotesOk,
-      lotesFalhados: lotesFalhados,
-      semEmail: dest.semEmail,
-      quota: emailQuota_(),
-      pedidoAceite: enviados > 0,
-      entregaConfirmada: false, // o serviço confirma o pedido, não a entrega na caixa
-    };
+    const gruposLabel = comunicadoGruposLabel_(f);
+    comunicadoHistoricoRegistar_({
+      criadoEm: nowIso_(),
+      agendadoPara: "",
+      enviadoEm: nowIso_(),
+      assunto: v.assunto,
+      intro: v.intro,
+      corpo: v.corpo,
+      filtroJson: JSON.stringify(f),
+      gruposLabel: gruposLabel,
+      destinatarios: previstos,
+      enviados: resposta.enviados,
+      falhados: resposta.falhados + resposta.interrompidos,
+      estado: resposta.estado,
+      erro: resposta.erro || "",
+    });
+    delete resposta.erro;
     guardarDuravel_(chave, JSON.stringify(resposta), COMUNICADO_DEDUPE_SEC);
     return resposta;
   } finally {
     lock.releaseLock();
   }
+}
+
+function api_adminScheduleComunicado(
+  token,
+  assunto,
+  intro,
+  corpo,
+  agendadoPara,
+  filtro,
+) {
+  if (!checkAdmin_(token)) return { ok: false, error: "sessao_invalida" };
+  const v = comunicadoValidar_(assunto, intro, corpo);
+  if (v.error) return { ok: false, error: v.error };
+  const dt = new Date(String(agendadoPara || "").trim());
+  const ts = dt.getTime();
+  if (isNaN(ts)) return { ok: false, error: "data_invalida" };
+  const nowTs = Date.now();
+  if (ts < nowTs - 2 * 60 * 1000)
+    return { ok: false, error: "data_no_passado" };
+  if (ts > nowTs + 366 * 86400000)
+    return { ok: false, error: "data_muito_distante" };
+
+  const f = comunicadoFiltroNormalizar_(filtro);
+  const dest = comunicadoDestinatarios_(f);
+  const previstos = dest.list.length;
+  if (!previstos) return { ok: false, error: "sem_destinatarios" };
+  if (Math.ceil(previstos / COMUNICADO_BCC_POR_LOTE) > COMUNICADO_MAX_LOTES) {
+    return { ok: false, error: "demasiados_destinatarios" };
+  }
+
+  const lock = LockService.getScriptLock();
+  lock.waitLock(10000);
+  try {
+    const gruposLabel = comunicadoGruposLabel_(f);
+    const id = comunicadoHistoricoRegistar_({
+      criadoEm: nowIso_(),
+      agendadoPara: dt.toISOString(),
+      enviadoEm: "",
+      assunto: v.assunto,
+      intro: v.intro,
+      corpo: v.corpo,
+      filtroJson: JSON.stringify(f),
+      gruposLabel: gruposLabel,
+      destinatarios: previstos,
+      enviados: 0,
+      falhados: 0,
+      estado: "agendado",
+      erro: "",
+    });
+    return {
+      ok: true,
+      id: id,
+      agendadoPara: dt.toISOString(),
+      destinatarios: previstos,
+      gruposLabel: gruposLabel,
+      triggers: triggerStatus_(),
+      historico: comunicadoHistoricoLer_(),
+    };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+function api_adminCancelComunicadoAgendado(token, id) {
+  if (!checkAdmin_(token)) return { ok: false, error: "sessao_invalida" };
+  id = String(id || "").trim();
+  if (!id) return { ok: false, error: "nao_encontrado" };
+  const lock = LockService.getScriptLock();
+  lock.waitLock(10000);
+  try {
+    const sh = sheet_(SHEETS.COM);
+    const row = rowsToObjects_(sh).find((r) => r.id === id);
+    if (!row) return { ok: false, error: "nao_encontrado" };
+    if (row.estado !== "agendado")
+      return { ok: false, error: "ja_processado" };
+    const headers = sh.getRange(1, 1, 1, sh.getLastColumn()).getValues()[0];
+    const estCol = headers.indexOf("estado") + 1;
+    if (estCol > 0) sh.getRange(row._row, estCol).setValue("cancelado");
+    SpreadsheetApp.flush();
+    return { ok: true, historico: comunicadoHistoricoLer_() };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+function comunicadoTickAgendados_(now) {
+  const nowTs = now.getTime();
+  const sh = sheet_(SHEETS.COM);
+  const dueIds = [];
+  rowsToObjects_(sh).forEach((r) => {
+    if (r.estado !== "agendado") return;
+    const t = new Date(r.agendadoPara).getTime();
+    if (!isNaN(t) && t <= nowTs) dueIds.push(r.id);
+  });
+  if (!dueIds.length) return 0;
+
+  let processados = 0;
+  dueIds.forEach((id) => {
+    let claimed = null;
+    const lock = LockService.getScriptLock();
+    if (!lock.tryLock(10000)) return;
+    try {
+      const rows = rowsToObjects_(sh);
+      const r = rows.find((x) => x.id === id && x.estado === "agendado");
+      if (!r) return;
+      const headers = sh.getRange(1, 1, 1, sh.getLastColumn()).getValues()[0];
+      const setCol = (col, v) => {
+        const c = headers.indexOf(col) + 1;
+        if (c > 0) sh.getRange(r._row, c).setValue(v);
+      };
+      setCol("estado", "a_enviar");
+      SpreadsheetApp.flush();
+      claimed = r;
+    } finally {
+      lock.releaseLock();
+    }
+    if (!claimed) return;
+
+    let resFinal = null;
+    let errTxt = "";
+    let previstos = 0;
+    try {
+      const v = comunicadoValidar_(
+        claimed.assunto,
+        claimed.intro,
+        claimed.corpo,
+      );
+      if (v.error) {
+        errTxt = v.error;
+      } else {
+        let filtroObj = {};
+        try {
+          filtroObj = claimed.filtroJson ? JSON.parse(claimed.filtroJson) : {};
+        } catch (e) {
+          filtroObj = {};
+        }
+        const f = comunicadoFiltroNormalizar_(filtroObj);
+        const dest = comunicadoDestinatarios_(f);
+        previstos = dest.list.length;
+        if (!previstos) {
+          errTxt = "sem_destinatarios";
+        } else {
+          resFinal = comunicadoEnviarCore_(v, dest);
+          if (!resFinal.ok) errTxt = resFinal.error || "erro_envio";
+        }
+      }
+    } catch (err) {
+      errTxt = comunicadoSemEnderecos_(err && err.message ? err.message : err);
+    }
+
+    const lockFin = LockService.getScriptLock();
+    lockFin.waitLock(10000);
+    try {
+      const r = rowsToObjects_(sh).find((x) => x.id === id);
+      if (r) {
+        const headers = sh.getRange(1, 1, 1, sh.getLastColumn()).getValues()[0];
+        const setCol = (col, val) => {
+          const c = headers.indexOf(col) + 1;
+          if (c > 0) sh.getRange(r._row, c).setValue(val);
+        };
+        setCol("enviadoEm", nowIso_());
+        if (resFinal && resFinal.ok) {
+          setCol("destinatarios", resFinal.previstos);
+          setCol("enviados", resFinal.enviados);
+          setCol(
+            "falhados",
+            (resFinal.falhados || 0) + (resFinal.interrompidos || 0),
+          );
+          setCol("estado", resFinal.estado);
+          setCol("erro", comunicadoSemEnderecos_(resFinal.erro || ""));
+        } else {
+          setCol("destinatarios", previstos);
+          setCol("enviados", 0);
+          setCol("falhados", previstos);
+          setCol("estado", "falhou");
+          setCol("erro", comunicadoSemEnderecos_(errTxt));
+        }
+        SpreadsheetApp.flush();
+      }
+    } finally {
+      lockFin.releaseLock();
+    }
+    processados++;
+  });
+  return processados;
 }
 
 // Professor e Coordenação CTE têm os mesmos poderes de professor.
@@ -4731,7 +5517,7 @@ function api_adminExportCsv(token) {
   const rows = [
     [
       "Data/Hora",
-      "Armario",
+      "Valência",
       "Item",
       "Categoria",
       "Tipo",
@@ -4907,9 +5693,7 @@ function api_adminUpdateMovementQty(token, id, novaQuantidade) {
     if (!row) return { ok: false, error: "nao_encontrado" };
     // Regra do saldo: corrigir um consumo ou uma requisição para MAIS não pode deixar o saldo abaixo de 0
     // (é recusado). Corrigir uma devolução/reposição para MENOS é permitido, mas avisa se o saldo ficar negativo.
-    const item = rowsToObjects_(sheet_(SHEETS.ITEM)).find(
-      (i) => i.id === row.itemId,
-    );
+    const item = itemPorId_(row.itemId);
     let saldoDepois = null;
     let negativo = false;
     if (item) {
@@ -4960,7 +5744,8 @@ function api_adminChangePassword(token, currentPassword, newPassword) {
   return { ok: true, token: novoToken };
 }
 
-function api_adminCabinetUrl(cabinetId) {
+function api_adminCabinetUrl(token, cabinetId) {
+  if (!checkAdmin_(token)) return "";
   return getAppUrl_() + "?cab=" + encodeURIComponent(cabinetId);
 }
 
@@ -4981,6 +5766,7 @@ function getDamageStatus_() {
     map[r.movId] = {
       estado: r.estado || "por_avaliar",
       nota: r.nota || "",
+      anexoUrl: r.anexoUrl || "",
       atualizadoEm: r.atualizadoEm || "",
     };
   });
@@ -5003,14 +5789,15 @@ function computeUnavailable_(movs, status) {
   return out;
 }
 
-// nota: undefined/null mantém a nota atual.
-function api_adminSetDamageStatus(token, movId, estado, nota) {
+// nota e anexoUrl: undefined/null mantêm os valores atuais.
+function api_adminSetDamageStatus(token, movId, estado, nota, anexoUrl) {
   if (!checkAdmin_(token)) return { ok: false, error: "sessao_invalida" };
   if (DMG_STATES.indexOf(estado) === -1)
     return { ok: false, error: "estado_invalido" };
   const mov = danoPorId_(movId);
   if (!mov) return { ok: false, error: "nao_encontrado" };
   const sh = sheet_(SHEETS.DMG);
+  migrateAddCols_(sh, ["anexoUrl"]);
   const existing = rowsToObjects_(sh).find((r) => r.movId === movId);
   const when = nowIso_();
   const notaTxt =
@@ -5019,15 +5806,23 @@ function api_adminSetDamageStatus(token, movId, estado, nota) {
         ? String(existing.nota || "")
         : ""
       : safeText_(nota, 300);
+  const anexoTxt =
+    anexoUrl === null || anexoUrl === undefined
+      ? existing
+        ? String(existing.anexoUrl || "")
+        : ""
+      : safeLinkUrl_(anexoUrl);
+  if (anexoUrl !== null && anexoUrl !== undefined && String(anexoUrl).trim() && !anexoTxt)
+    return { ok: false, error: "url_invalida" };
   if (existing)
-    sh.getRange(existing._row, 2, 1, 3).setValues([[estado, notaTxt, when]]);
-  else sh.appendRow([movId, estado, notaTxt, when]);
+    sh.getRange(existing._row, 2, 1, 4).setValues([
+      [estado, notaTxt, when, anexoTxt],
+    ]);
+  else sh.appendRow([movId, estado, notaTxt, when, anexoTxt]);
   SpreadsheetApp.flush();
-  const item = rowsToObjects_(sheet_(SHEETS.ITEM)).find(
-    (i) => i.id === mov.itemId,
-  );
+  const item = itemPorId_(mov.itemId);
   if (item) checkAndNotifyLowStock_(item); // a disponibilidade mudou
-  return { ok: true, atualizadoEm: when };
+  return { ok: true, atualizadoEm: when, anexoUrl: anexoTxt };
 }
 
 /* ===================== DESATIVAR UTILIZADORES ===================== */
@@ -5567,7 +6362,7 @@ function dayKey_(d) {
   return "dia " + d;
 }
 function fmtNum_(n) {
-  return String(Math.round((Number(n) || 0) * 100) / 100);
+  return String(Math.round((Number(n) || 0) * 100) / 100).replace(".", ",");
 }
 
 function isLowStockServer_(it) {
@@ -5987,6 +6782,16 @@ function tickAutomacoes(e) {
       "",
       "erro",
       String(err && err.message ? err.message : err),
+    );
+  }
+  try {
+    out.comunicados = comunicadoTickAgendados_(now);
+  } catch (err) {
+    logNotification_(
+      "comunicado",
+      "",
+      "erro",
+      comunicadoSemEnderecos_(err && err.message ? err.message : err),
     );
   }
   try {
@@ -6482,7 +7287,8 @@ function mailHtml_(titulo, paragrafos) {
     paragrafos
       .map((p) => '<p style="margin:0 0 12px 0">' + escapeHtml_(p) + "</p>")
       .join("") +
-    '<p style="margin:16px 0 0 0;color:#777;font-size:12px">Mensagem automática do Inventário CTE</p></div>'
+    emailAssinaturaHtml_() +
+    "</div>"
   );
 }
 
@@ -6508,9 +7314,8 @@ function api_createLoanRequest(
     }
   }
   const cab = cabPorId_(cabinetId);
-  const item = rowsToObjects_(sheet_(SHEETS.ITEM)).find(
-    (i) => i.id === itemId && i.armarioId === cabinetId,
-  );
+  const itFound = itemPorId_(itemId);
+  const item = itFound && itFound.armarioId === cabinetId ? itFound : null;
   const user = userPorHash_(pinHash);
   if (!cab || !item || !user) return { ok: false, error: "dados_invalidos" };
   if (!isUserActive_(user)) return { ok: false, error: "utilizador_inativo" };
@@ -6629,7 +7434,7 @@ function api_adminDecideRequest(token, id, aceitar, nota) {
       item = null;
 
     if (aceitar) {
-      item = rowsToObjects_(sheet_(SHEETS.ITEM)).find((i) => i.id === r.itemId);
+      item = itemPorId_(r.itemId);
       if (!item || !user) return { erro: "dados_invalidos" };
       if (!isUserActive_(user)) return { erro: "utilizador_inativo" };
       const qty = Number(r.quantidade) || 0;
@@ -6639,7 +7444,7 @@ function api_adminDecideRequest(token, id, aceitar, nota) {
         Number(r.dias) || 2,
       ).toISOString();
       movId = newId_();
-      sheet_(SHEETS.MOV).appendRow([
+      movAppend_([
         movId,
         when,
         r.armarioId,
@@ -6691,46 +7496,27 @@ function api_adminDecideRequest(token, id, aceitar, nota) {
   }
   const email = user ? String(user.email || "").trim() : "";
   if (email) {
-    const titulo = aceitar
-      ? "O teu pedido foi aceite"
-      : "O teu pedido foi recusado";
-    const linhas = aceitar
-      ? [
-          "Pedido: " +
-            r.quantidade +
-            ' un de "' +
-            r.itemNome +
-            '" (' +
-            r.armarioNome +
-            ") durante " +
-            r.dias +
-            " dias.",
-          "Podes levantar o equipamento. Tens de o devolver até " +
-            fmtDatePt_(prazoIso) +
-            ".",
-        ]
-      : [
-          "Pedido: " +
-            r.quantidade +
-            ' un de "' +
-            r.itemNome +
-            '" (' +
-            r.armarioNome +
-            ") durante " +
-            r.dias +
-            " dias.",
-          "Não foi possível aceitar este pedido.",
-        ];
-    if (notaTxt) linhas.push("Nota do responsável: " + notaTxt);
+    const tipoModelo = aceitar ? "pedido_aceite" : "pedido_recusado";
+    const rMsg = emailAvisoRender_(
+      tipoModelo,
+      emailModeloCorpoEmUso_(tipoModelo),
+      {
+        nome: user ? user.nome : r.nomeUser,
+        item: r.itemNome,
+        valencia: r.armarioNome,
+        quantidade: String(r.quantidade || ""),
+        dias: String(r.dias || ""),
+        prazo: prazoIso ? fmtDatePt_(prazoIso) : "",
+        nota: notaTxt ? "Nota do responsável: " + notaTxt : "",
+      },
+      emailModeloAssuntoEmUso_(tipoModelo),
+    );
     sendNotification_(
       "pedido",
       email,
-      (aceitar ? "✅ " : "❌ ") + titulo + " — " + r.itemNome,
-      titulo +
-        "\n\n" +
-        linhas.join("\n") +
-        "\n\n— Mensagem automática do Inventário CTE",
-      mailHtml_(titulo, linhas),
+      rMsg.subject,
+      rMsg.text,
+      rMsg.html,
     );
   }
   return { ok: true, prazo: prazoIso };
@@ -6738,14 +7524,17 @@ function api_adminDecideRequest(token, id, aceitar, nota) {
 
 /* ===================== LEMBRETES DE ATRASO ===================== */
 
-// Em dias de aulas, entre as 08h e as 18h, avisa por email quem tem material em atraso (no máximo um email por pessoa e por dia).
+// Em dias de aulas, entre as 08h e as 18h, avisa por email quem tem material em atraso
+// (no máximo um email por pessoa e por dia) e envia um aviso preventivo antes do fim do prazo
+// (até ~2h30 antes do prazo, ou na manhã do último dia para empréstimos de vários dias).
 function runOverdueReminders_(now) {
   if (getCfg_("atrasoLembretes") === "nao") return 0;
   const p = localParts_(now);
   if (p.dow > 5 || p.min < 8 * 60 || p.min >= 18 * 60) return 0;
-  const late = computeOutstanding_(now).filter((o) => o.atraso);
-  if (!late.length) return 0;
-  const hoje = dayKey_(localParts_(now).day);
+  const outstanding = computeOutstanding_(now);
+  if (!outstanding.length) return 0;
+  const hoje = dayKey_(p.day);
+  const nowTs = now.getTime();
   const ultimo = {};
   rowsToObjects_(sheet_(SHEETS.CFG)).forEach((c) => {
     ultimo[c.chave] = c.valor;
@@ -6754,11 +7543,19 @@ function runOverdueReminders_(now) {
   rowsToObjects_(sheet_(SHEETS.USER)).forEach((u) => {
     users[u.pinHash] = u;
   });
+
+  const corpoAtraso = emailModeloCorpoEmUso_("atraso");
+  const assuntoAtraso = emailModeloAssuntoEmUso_("atraso");
+  const corpoPrev = emailModeloCorpoEmUso_("prazo_proximo");
+  const assuntoPrev = emailModeloAssuntoEmUso_("prazo_proximo");
+
+  const late = outstanding.filter((o) => o.atraso);
   const por = {};
   late.forEach((o) => {
     (por[o.pinHash] = por[o.pinHash] || []).push(o);
   });
   let n = 0;
+  const avisadoHoje = {};
   Object.keys(por).forEach((h) => {
     const u = users[h];
     const email = u ? String(u.email || "").trim() : "";
@@ -6776,27 +7573,87 @@ function runOverdueReminders_(now) {
         ") — devia ter sido devolvido até " +
         fmtDatePt_(o.prazo),
     );
-    const intro =
-      "Olá, " + u.nome + ". Tens material por devolver, já fora do prazo:";
+    const link = getAppUrl_() + (isProfRole_(u.role) ? "?prof=1" : "");
+    const rMsg = emailAvisoRender_(
+      "atraso",
+      corpoAtraso,
+      {
+        nome: u.nome,
+        itens: linhas.map((l) => "- " + l).join("\n"),
+        itensLista: linhas,
+        link: link,
+      },
+      assuntoAtraso,
+    );
     const r = sendNotification_(
       "atraso",
       email,
-      "⏰ Material em atraso — Inventário CTE",
-      intro +
-        "\n\n" +
-        linhas.map((l) => "- " + l).join("\n") +
-        "\n\nDevolve-o assim que possível, no quiosque da valência, ou fala com o responsável se precisares de mais tempo.\n\n— Mensagem automática do Inventário CTE",
-      mailHtml_(
-        "Material em atraso",
-        [intro]
-          .concat(linhas)
-          .concat([
-            "Devolve-o assim que possível, no quiosque da valência, ou fala com o responsável se precisares de mais tempo.",
-          ]),
-      ),
+      rMsg.subject,
+      rMsg.text,
+      rMsg.html,
     );
     if (r.ok) {
       setCfg_(chave, hoje);
+      avisadoHoje[h] = true;
+      n++;
+    }
+  });
+
+  // Aviso preventivo (antes de entrar em atraso): até ~2h30 antes da hora limite,
+  // ou entre as 08h00 e as 10h30 no dia de devolução se terminar mais tarde nesse dia.
+  const porPrev = {};
+  outstanding.forEach((o) => {
+    if (o.atraso || !o.prazo) return;
+    const dl = new Date(o.prazo);
+    const dlTs = dl.getTime();
+    if (isNaN(dlTs) || dlTs <= nowTs) return;
+    const diff = dlTs - nowTs;
+    const dlDay = dayKey_(localParts_(dl).day);
+    const perto = diff <= 2.5 * 3600000;
+    const manhaUltimoDia = dlDay === hoje && p.min >= 8 * 60 && p.min <= 10 * 60 + 30 && diff > 2.5 * 3600000;
+    if (perto || manhaUltimoDia) {
+      (porPrev[o.pinHash] = porPrev[o.pinHash] || []).push(o);
+    }
+  });
+  Object.keys(porPrev).forEach((h) => {
+    if (avisadoHoje[h]) return;
+    const u = users[h];
+    const email = u ? String(u.email || "").trim() : "";
+    const chavePrev = "avprev_" + String(h).slice(0, 16);
+    if (!email || String(ultimo[chavePrev] || "") === hoje) return;
+    const linhas = porPrev[h].map(
+      (o) =>
+        fmtNum_(o.qty) +
+        " " +
+        unitLabelServer_(o.unidade) +
+        ' de "' +
+        o.itemNome +
+        '" (' +
+        o.armarioNome +
+        ") — prazo termina " +
+        fmtDatePt_(o.prazo),
+    );
+    const link = getAppUrl_() + (isProfRole_(u.role) ? "?prof=1" : "");
+    const rMsg = emailAvisoRender_(
+      "prazo_proximo",
+      corpoPrev,
+      {
+        nome: u.nome,
+        itens: linhas.map((l) => "- " + l).join("\n"),
+        itensLista: linhas,
+        link: link,
+      },
+      assuntoPrev,
+    );
+    const r = sendNotification_(
+      "prazo_proximo",
+      email,
+      rMsg.subject,
+      rMsg.text,
+      rMsg.html,
+    );
+    if (r.ok) {
+      setCfg_(chavePrev, hoje);
       n++;
     }
   });
@@ -6860,12 +7717,8 @@ function api_reportDamageLater(cabinetId, movId, pinHash, detalhes) {
   );
   SpreadsheetApp.flush();
 
-  const item = rowsToObjects_(sheet_(SHEETS.ITEM)).find(
-    (i) => i.id === m.itemId,
-  );
-  const cab = rowsToObjects_(sheet_(SHEETS.CAB)).find(
-    (c) => c.id === m.armarioId,
-  ) || { nome: m.armarioNome, sala: "" };
+  const item = itemPorId_(m.itemId);
+  const cab = cabPorId_(m.armarioId) || { nome: m.armarioNome, sala: "" };
   notifyDamaged_(
     cab,
     item || { nome: m.itemNome, unidade: m.unidade },
@@ -6882,6 +7735,7 @@ function api_reportDamageLater(cabinetId, movId, pinHash, detalhes) {
 
 const FB_TYPES = {
   danificado: "Equipamento danificado",
+  em_falta: "Item não encontrado na valência",
   melhoria: "Sugestão de melhoria",
   aquisicao: "Sugestão de aquisição",
   outro: "Outro",
@@ -6926,6 +7780,7 @@ function api_profData(token) {
   });
   const cabsVisiveis = cabs.filter(cabAtiva_); // as valências desativadas não aparecem ao professor
   const netMap = netMapa_();
+  const repMap = reposMapa_();
   const dmgStatus = getDamageStatus_();
   const unav = indisponMapa_(dmgStatus);
   const resAll = rowsToObjects_(sheet_(SHEETS.RES));
@@ -6939,6 +7794,9 @@ function api_profData(token) {
       meu: r.pinHash === p.pinHash,
     });
   });
+  const pieces = posseMapa_();
+  const empPorItem = {};
+  const holdings = [];
   const itemById = {};
   const allItems = itemsLista_().filter(
     (i) => cabById[i.armarioId],
@@ -6948,38 +7806,24 @@ function api_profData(token) {
   allItems.forEach((i) => {
     itemById[i.id] = i;
   });
-  const items = allItems
-    .filter((i) => cabAtiva_(cabById[i.armarioId]))
-    .map((i) => {
-      const un = unav[i.id] || 0;
-      return {
-        id: i.id,
-        armarioId: i.armarioId,
-        armarioNome: cabById[i.armarioId].nome,
-        sala: cabById[i.armarioId].sala,
-        nome: i.nome,
-        categoria: i.categoria,
-        unidade: i.unidade,
-        saldo: Math.max(
-          0,
-          (Number(i.stockInicial) || 0) + (netMap[i.id] || 0) - un,
-        ),
-        indisponivel: un,
-        reservas: (resItem[i.id] || []).sort((a, b) =>
-          String(a.inicio).localeCompare(String(b.inicio)),
-        ),
-      };
-    });
 
-  const pieces = posseMapa_();
-  const holdings = [];
   Object.keys(pieces).forEach((key) => {
     const parts = key.split("|");
-    if (parts[1] !== p.pinHash) return;
     const it = itemById[parts[0]];
     if (!it) return;
     const qty = pieces[key].reduce((t, x) => t + x.q, 0);
     if (qty <= 0) return;
+    if (it.categoria === "equipamento") {
+      pieces[key].forEach((x) => {
+        if (x.q > 0 && x.prazo) {
+          (empPorItem[it.id] = empPorItem[it.id] || []).push({
+            qty: x.q,
+            prazo: String(x.prazo),
+          });
+        }
+      });
+    }
+    if (parts[1] !== p.pinHash) return;
     const dl = pieceDeadline_(pieces[key], now);
     holdings.push({
       id: it.id,
@@ -6992,22 +7836,81 @@ function api_profData(token) {
     });
   });
 
+  const items = allItems
+    .filter((i) => cabAtiva_(cabById[i.armarioId]))
+    .map((i) => {
+      const un = unav[i.id] || 0;
+      const capacidade = Math.max(
+        0,
+        (Number(i.stockInicial) || 0) + (repMap[i.id] || 0) - un,
+      );
+      return {
+        id: i.id,
+        armarioId: i.armarioId,
+        armarioNome: cabById[i.armarioId].nome,
+        sala: cabById[i.armarioId].sala,
+        nome: i.nome,
+        categoria: i.categoria,
+        unidade: i.unidade,
+        saldo: Math.max(
+          0,
+          (Number(i.stockInicial) || 0) + (netMap[i.id] || 0) - un,
+        ),
+        capacidade: capacidade,
+        indisponivel: un,
+        emprestimos: empPorItem[i.id] || [],
+        reservas: (resItem[i.id] || []).sort((a, b) =>
+          String(a.inicio).localeCompare(String(b.inicio)),
+        ),
+      };
+    });
+
   const byTimeDesc = (a, b) =>
     String(b.timestamp).localeCompare(String(a.timestamp));
   const seen = {},
-    recentes = [];
+    recentes = [],
+    prefsPorItem = {};
+  let varridos = 0;
   movVarrerAtras_((m) => {
-    if (m.tipo !== "levantamento" || m.pinHash !== p.pinHash) return false;
-    const it = itemById[m.itemId];
-    if (!it || it.categoria !== "equipamento" || seen[m.itemId]) return false;
-    seen[m.itemId] = true;
-    recentes.push({ itemId: m.itemId, qty: Number(m.quantidade) || 1 });
-    return recentes.length >= 4;
+    varridos++;
+    if (m.pinHash === p.pinHash && (m.tipo === "levantamento" || m.tipo === "consumo")) {
+      const it = itemById[m.itemId];
+      if (it && !prefsPorItem[m.itemId]) {
+        let diasHabitual = 0;
+        if (m.tipo === "levantamento" && m.prazo && m.timestamp) {
+          try {
+            const dIni = localParts_(new Date(m.timestamp)).day;
+            const dFim = localParts_(new Date(m.prazo)).day;
+            const diffD = Math.round((new Date(dFim).getTime() - new Date(dIni).getTime()) / 86400000);
+            if (diffD >= 1 && diffD <= MAX_PROF_DAYS) diasHabitual = diffD;
+          } catch (e) {}
+        }
+        prefsPorItem[m.itemId] = {
+          qty: Number(m.quantidade) || 1,
+          dias: diasHabitual,
+        };
+      }
+      if (m.tipo === "levantamento" && it && it.categoria === "equipamento" && !seen[m.itemId] && recentes.length < 4) {
+        seen[m.itemId] = true;
+        recentes.push({ itemId: m.itemId, qty: Number(m.quantidade) || 1 });
+      }
+    }
+    return recentes.length >= 4 && varridos >= 300;
   }, false, 600);
 
   const favoritos = rowsToObjects_(sheet_(SHEETS.FAV))
     .filter((f) => f.pinHash === p.pinHash)
     .map((f) => f.itemId);
+
+  const colegas = rowsToObjects_(sheet_(SHEETS.USER))
+    .filter((u) => isUserActive_(u) && isProfRole_(u.role) && u.pinHash !== p.pinHash)
+    .map((u) => ({
+      id: colegaIdOf_(u.pinHash),
+      nome: u.nome,
+    }))
+    .sort((a, b) => String(a.nome).localeCompare(String(b.nome)));
+
+  const kits = profKitsDe_(p.pinHash);
 
   const reservas = resAll
     .filter((r) => r.pinHash === p.pinHash)
@@ -7062,10 +7965,26 @@ function api_profData(token) {
     .sort((a, b) => String(b.criadoEm).localeCompare(String(a.criadoEm)))
     .slice(0, 30);
 
+  const aberturasExpiradas = pcAlertasAberturaExpirada_(now)
+    .filter((x) => x.abertoPorPinHash === p.pinHash)
+    .map((x) => ({
+      id: x.id,
+      salaId: x.salaId,
+      salaNome: x.salaNome,
+      motivo: x.motivo,
+      fimPrevisto: x.fimPrevisto,
+      fimEfetivo: x.fimEfetivo,
+      estado: x.estado,
+      expiradaAtiva: x.expiradaAtiva,
+      pcsCount: x.pcsCount,
+      pcsNomes: x.pcsNomes,
+    }));
+
   const sl = schoolSlots_(now);
   return {
     ok: true,
     user: { nome: p.nome },
+    appUrl: getAppUrl_(),
     cabinets: cabsVisiveis.map((c) => ({
       id: c.id,
       nome: c.nome,
@@ -7076,8 +7995,12 @@ function api_profData(token) {
     feedback: feedback,
     favoritos: favoritos,
     recentes: recentes,
+    prefsPorItem: prefsPorItem,
+    colegas: colegas,
+    kits: kits,
     reservas: reservas,
     danificados: danificados,
+    aberturasExpiradas: aberturasExpiradas,
     slots: sl.slots,
     slotDay: sl.dayLabel,
   };
@@ -7155,9 +8078,7 @@ function api_profSendFeedback(token, tipo, armarioId, itemNome, mensagem) {
   const msg = safeText_(mensagem, 1000);
   if (msg.trim().length < 5) return { ok: false, error: "mensagem_curta" };
   const item = safeText_(itemNome, 120);
-  const cab = armarioId
-    ? rowsToObjects_(sheet_(SHEETS.CAB)).find((c) => c.id === armarioId)
-    : null;
+  const cab = armarioId ? cabPorId_(armarioId) : null;
   const id = newId_();
   sheet_(SHEETS.FB).appendRow([
     id,
@@ -7248,10 +8169,15 @@ function api_reportBug(dados, sessao) {
     /* sem sessão: fica anónimo */
   }
 
-  // Trava simples contra spam (a API é pública): no máximo 20 relatórios por minuto em toda a aplicação.
+  // Trava contra spam (a API é pública): limite por dispositivo (5/min) + limite global (30/min).
   const cache = CacheService.getScriptCache();
+  const devBug = secDevice_(sessao.deviceId);
+  const devKey = "bugrate_d_" + devBug.bucket;
+  const nDev = Number(cache.get(devKey) || "0") + 1;
+  if (nDev > 5) return { ok: false, error: "demasiado_rapido" };
   const nRate = Number(cache.get("bugrate") || "0") + 1;
-  if (nRate > 20) return { ok: false, error: "demasiado_rapido" };
+  if (nRate > 30) return { ok: false, error: "demasiado_rapido" };
+  cache.put(devKey, String(nDev), 60);
   cache.put("bugrate", String(nRate), 60);
 
   // Evita duplicados por duplo clique / reenvio do mesmo formulário (2 minutos).
@@ -7374,7 +8300,7 @@ function api_profDevolverVarios(token, lista) {
   if (!Array.isArray(lista) || !lista.length)
     return { ok: false, error: "lista_vazia" };
   if (lista.length > 50) return { ok: false, error: "lista_grande" };
-  const items = rowsToObjects_(sheet_(SHEETS.ITEM));
+  const items = itemsLista_();
   // Devolução em lote: tudo dentro do mesmo bloqueio, para não colidir com outra devolução em curso.
   const results = withStockLock_(function () {
     return lista.map((x) => {
@@ -7443,7 +8369,7 @@ function profProlongarCore_(p, itemId, dias) {
 function api_profToggleFavorito(token, itemId) {
   const p = checkProf_(token);
   if (!p) return { ok: false, error: "sessao_invalida" };
-  if (!rowsToObjects_(sheet_(SHEETS.ITEM)).some((i) => i.id === itemId))
+  if (!itemPorId_(itemId))
     return { ok: false, error: "dados_invalidos" };
   const sh = sheet_(SHEETS.FAV);
   const ex = rowsToObjects_(sh).find(
@@ -7506,11 +8432,8 @@ function api_profReservar(
   if (!p) return { ok: false, error: "sessao_invalida" };
   const item = itemPorId_(itemId);
   if (!item) return { ok: false, error: "dados_invalidos" };
-  if (
-    !cabAtiva_(
-      rowsToObjects_(sheet_(SHEETS.CAB)).find((c) => c.id === item.armarioId),
-    )
-  )
+  const cab = cabPorId_(item.armarioId);
+  if (!cabAtiva_(cab))
     return { ok: false, error: "armario_indisponivel" };
   if (item.categoria !== "equipamento")
     return { ok: false, error: "so_equipamento" };
@@ -7531,9 +8454,6 @@ function api_profReservar(
 
   // Verificar a disponibilidade e gravar a reserva tem de ser atómico: duas reservas
   // simultâneas do mesmo item podiam passar ambas pela mesma verificação.
-  const cab = rowsToObjects_(sheet_(SHEETS.CAB)).find(
-    (c) => c.id === item.armarioId,
-  );
   return withStockLock_(function () {
     const unav = indisponMapa_()[itemId] || 0;
     let capacidade = (Number(item.stockInicial) || 0) - unav;
@@ -7615,7 +8535,9 @@ function api_profHistory(token) {
       id: m.id,
       timestamp: m.timestamp,
       armarioNome: m.armarioNome,
+      itemId: m.itemId || "",
       itemNome: m.itemNome,
+      categoria: m.categoria || "",
       unidade: m.unidade,
       nomeUser: m.nomeUser,
       role: m.role,
@@ -7628,6 +8550,7 @@ function api_profHistory(token) {
       danoOcorrencia: m.danoOcorrencia || "",
       danoMarcadoEm: m.danoMarcadoEm || "",
       devolucaoOrigem: m.devolucaoOrigem || "",
+      nota: m.nota || "",
     }))
     .sort((a, b) => String(b.timestamp).localeCompare(String(a.timestamp)))
     .slice(0, 2000);
@@ -7649,6 +8572,446 @@ function api_profHistory(token) {
     .slice(0, 1000);
 
   return { ok: true, movimentos: movimentos, aberturas: aberturas };
+}
+
+/* ===================== PROFESSOR: PASSAGEM DE TURNO (TRANSFERÊNCIA) E KITS / TURMAS ===================== */
+
+function colegaIdOf_(pinHash) {
+  return hash_("col|" + String(pinHash || "")).slice(0, 20);
+}
+
+function buildMovLineExtra_(arr18, extraCols) {
+  const sh = sheet_(SHEETS.MOV);
+  const lastCol = Math.max(sh.getLastColumn(), 18);
+  const headers = sh.getRange(1, 1, 1, lastCol).getValues()[0];
+  const out = arr18.slice();
+  while (out.length < headers.length) out.push("");
+  if (extraCols) {
+    Object.keys(extraCols).forEach((colName) => {
+      const idx = headers.indexOf(colName);
+      if (idx >= 0) out[idx] = extraCols[colName];
+    });
+  }
+  return out;
+}
+
+// Transfere equipamento em posse do professor A diretamente para o professor B
+// através de uma saída ('devolucao' estado 'transferido') e uma entrada ('levantamento' estado 'transferido')
+// atómicas dentro do bloqueio de stock — mantendo saldos e posse exatos sem forçar devolução física.
+function api_profTransferir(token, colegaId, itemId, quantidade, pedidoId) {
+  const p = checkProf_(token);
+  if (!p) return { ok: false, error: "sessao_invalida" };
+  const item = itemPorId_(itemId);
+  if (!item) return { ok: false, error: "dados_invalidos" };
+  if (item.categoria !== "equipamento")
+    return { ok: false, error: "so_equipamento" };
+  const cab = cabPorId_(item.armarioId);
+  if (!cab) return { ok: false, error: "dados_invalidos" };
+  const qty = Math.floor(Number(quantidade));
+  if (!qty || qty <= 0) return { ok: false, error: "quantidade_invalida" };
+
+  const cid = String(colegaId || "").trim();
+  const dest = rowsToObjects_(sheet_(SHEETS.USER)).find(
+    (u) => isUserActive_(u) && isProfRole_(u.role) && colegaIdOf_(u.pinHash) === cid,
+  );
+  if (!dest) return { ok: false, error: "colega_invalido" };
+  if (dest.pinHash === p.pinHash)
+    return { ok: false, error: "mesmo_utilizador" };
+
+  const chave = chavePedido_(pedidoId);
+  if (chave) {
+    const anterior = lerCacheJson_(chave);
+    if (anterior) return anterior;
+  }
+
+  let notifyInfo = null;
+  const res = withStockLock_(function () {
+    const userOrig = userPorHash_(p.pinHash);
+    if (!userOrig || !isUserActive_(userOrig))
+      return { ok: false, error: "utilizador_inativo" };
+    if (qty > posseQtd_(itemId, p.pinHash))
+      return { ok: false, error: "excede_posse" };
+
+    const open = movsAbertosDe_(itemId, p.pinHash);
+    let prazoIso = "";
+    for (let i = 0; i < open.length; i++) {
+      if (open[i].prazo) {
+        const t = new Date(open[i].prazo).getTime();
+        if (!isNaN(t)) {
+          if (!prazoIso || t < new Date(prazoIso).getTime()) {
+            prazoIso = new Date(t).toISOString();
+          }
+        }
+      }
+    }
+    if (!prazoIso) prazoIso = endOfSchoolDayAfter_(new Date(), 0).toISOString();
+
+    const ts = nowIso_();
+    const pid = pedidoIdValido_(pedidoId);
+    const linhaSaida = buildMovLineExtra_(
+      [
+        newId_(),
+        ts,
+        cab.id,
+        cab.nome,
+        item.id,
+        item.nome,
+        item.categoria,
+        item.unidade,
+        p.pinHash,
+        userOrig.nome,
+        userOrig.role,
+        "devolucao",
+        qty,
+        "transferido",
+        "",
+        "",
+        "",
+        "",
+      ],
+      {
+        pedidoId: pid ? pid + "-t0" : "",
+        nota: "Passado para " + dest.nome,
+      },
+    );
+    const linhaEntrada = buildMovLineExtra_(
+      [
+        newId_(),
+        ts,
+        cab.id,
+        cab.nome,
+        item.id,
+        item.nome,
+        item.categoria,
+        item.unidade,
+        dest.pinHash,
+        dest.nome,
+        dest.role,
+        "levantamento",
+        qty,
+        "transferido",
+        "",
+        "",
+        "",
+        prazoIso,
+      ],
+      {
+        pedidoId: pid ? pid + "-t1" : "",
+        nota: "Recebido de " + userOrig.nome,
+      },
+    );
+    movAppend_(linhaSaida);
+    movAppend_(linhaEntrada);
+    SpreadsheetApp.flush();
+    notifyInfo = {
+      destEmail: String(dest.email || "").trim(),
+      destNome: dest.nome,
+      origNome: userOrig.nome,
+      prazo: prazoIso,
+    };
+    return { ok: true, prazo: prazoIso, destNome: dest.nome };
+  });
+
+  if (chave && res && res.ok) guardarCacheJson_(chave, res, 600);
+  if (res && res.ok && notifyInfo && notifyInfo.destEmail) {
+    try {
+      const linha =
+        notifyInfo.origNome +
+        " passou-te " +
+        fmtNum_(qty) +
+        " " +
+        unitLabelServer_(item.unidade) +
+        ' de "' +
+        item.nome +
+        '" (' +
+        cab.nome +
+        ") — devolver até " +
+        fmtDatePt_(notifyInfo.prazo) +
+        ".";
+      sendNotification_(
+        "transferencia",
+        notifyInfo.destEmail,
+        "🤝 Material transferido para ti — Inventário CTE",
+        "Olá, " +
+          notifyInfo.destNome +
+          ".\n\n" +
+          linha +
+          "\n\nJá aparece em \"O meu material\" na Área do Professor.\n\n— Mensagem automática do Inventário CTE",
+        mailHtml_("Material transferido para ti", [
+          "Olá, " + notifyInfo.destNome + ".",
+          linha,
+          'Já aparece em "O meu material" na Área do Professor.',
+        ]),
+      );
+    } catch (e) {
+      console.error("notificação transferência: " + (e && e.message ? e.message : e));
+    }
+  }
+  return res;
+}
+
+function parseKitItens_(rawJson) {
+  try {
+    const arr = JSON.parse(String(rawJson || "[]"));
+    if (!Array.isArray(arr)) return [];
+    return arr
+      .map((x) => ({
+        itemId: String(x && x.itemId ? x.itemId : "").trim(),
+        qty: Number(x && x.qty) || 0,
+      }))
+      .filter((x) => x.itemId && x.qty > 0);
+  } catch (e) {
+    return [];
+  }
+}
+
+function profKitsDe_(pinHash) {
+  return rowsToObjects_(sheet_(SHEETS.KIT))
+    .filter((k) => k.pinHash === pinHash)
+    .map((k) => ({
+      id: k.id,
+      nome: k.nome || "",
+      turma: k.turma || "",
+      itens: parseKitItens_(k.itensJson),
+      atualizadoEm: k.atualizadoEm || k.criadoEm || "",
+    }))
+    .sort((a, b) => String(a.nome).localeCompare(String(b.nome)));
+}
+
+function api_profSaveKit(token, kit) {
+  const p = checkProf_(token);
+  if (!p) return { ok: false, error: "sessao_invalida" };
+  kit = kit || {};
+  const nome = safeText_(kit.nome, 80).trim();
+  if (nome.length < 2) return { ok: false, error: "nome_curto" };
+  const turma = safeText_(kit.turma, 40).trim();
+  const rawItens = Array.isArray(kit.itens) ? kit.itens : [];
+  if (!rawItens.length) return { ok: false, error: "kit_vazio" };
+  if (rawItens.length > 30) return { ok: false, error: "kit_grande" };
+
+  const merged = {};
+  const ordem = [];
+  for (let i = 0; i < rawItens.length; i++) {
+    const r = rawItens[i] || {};
+    const id = String(r.itemId || "").trim();
+    const it = itemPorId_(id);
+    if (!it) return { ok: false, error: "dados_invalidos" };
+    let q = Number(r.qty);
+    if (!isFinite(q) || q <= 0 || q > 1000000)
+      return { ok: false, error: "quantidade_invalida" };
+    if (it.categoria === "equipamento") q = Math.floor(q);
+    else q = arredSaldo_(q);
+    if (q <= 0) return { ok: false, error: "quantidade_invalida" };
+    if (!merged[id]) {
+      merged[id] = q;
+      ordem.push(id);
+    } else {
+      merged[id] = it.categoria === "equipamento"
+        ? merged[id] + q
+        : arredSaldo_(merged[id] + q);
+    }
+  }
+  const itensLimpos = ordem.map((id) => ({ itemId: id, qty: merged[id] }));
+  const itensJson = JSON.stringify(itensLimpos);
+  const now = nowIso_();
+  const sh = sheet_(SHEETS.KIT);
+  const reqId = String(kit.id || "").trim();
+  if (reqId) {
+    const row = rowsToObjects_(sh).find(
+      (k) => k.id === reqId && k.pinHash === p.pinHash,
+    );
+    if (!row) return { ok: false, error: "nao_encontrado" };
+    const headers = sh.getRange(1, 1, 1, sh.getLastColumn()).getValues()[0];
+    const rowArr = [
+      row.id,
+      p.pinHash,
+      nome,
+      turma,
+      itensJson,
+      row.criadoEm || now,
+      now,
+    ];
+    sh.getRange(row._row, 1, 1, Math.min(7, headers.length)).setValues([
+      rowArr.slice(0, Math.min(7, headers.length)),
+    ]);
+    SpreadsheetApp.flush();
+    return { ok: true, id: row.id };
+  }
+  const newId = newId_();
+  sh.appendRow([newId, p.pinHash, nome, turma, itensJson, now, now]);
+  SpreadsheetApp.flush();
+  return { ok: true, id: newId };
+}
+
+function api_profDeleteKit(token, kitId) {
+  const p = checkProf_(token);
+  if (!p) return { ok: false, error: "sessao_invalida" };
+  const sh = sheet_(SHEETS.KIT);
+  const row = rowsToObjects_(sh).find(
+    (k) => k.id === String(kitId || "") && k.pinHash === p.pinHash,
+  );
+  if (!row) return { ok: false, error: "nao_encontrado" };
+  sh.deleteRow(row._row);
+  SpreadsheetApp.flush();
+  return { ok: true };
+}
+
+function api_profRequisitarKit(token, kitId, prazoIso, dias, pedidoId) {
+  const p = checkProf_(token);
+  if (!p) return { ok: false, error: "sessao_invalida" };
+  const kitRow = rowsToObjects_(sheet_(SHEETS.KIT)).find(
+    (k) => k.id === String(kitId || "") && k.pinHash === p.pinHash,
+  );
+  if (!kitRow) return { ok: false, error: "nao_encontrado" };
+  const itens = parseKitItens_(kitRow.itensJson);
+  if (!itens.length) return { ok: false, error: "kit_vazio" };
+
+  const nd = Math.floor(Number(dias) || 0);
+  if (nd > MAX_PROF_DAYS) return { ok: false, error: "dias_invalidos" };
+
+  const chave = chavePedido_(pedidoId);
+  if (chave) {
+    const anterior = lerCacheJson_(chave);
+    if (anterior) return anterior;
+  }
+
+  let touched = [];
+  const res = withStockLock_(function () {
+    const now = new Date();
+    const resolved = [];
+    let temEquip = false;
+    for (let i = 0; i < itens.length; i++) {
+      const it = itemPorId_(itens[i].itemId);
+      const cab = it ? cabPorId_(it.armarioId) : null;
+      if (!it || !cab)
+        return { ok: false, error: "dados_invalidos" };
+      if (!cabAtiva_(cab))
+        return { ok: false, error: "armario_indisponivel", itemNome: it.nome };
+      if (it.categoria === "equipamento") temEquip = true;
+      resolved.push({ item: it, cab: cab, qty: itens[i].qty });
+    }
+    let prazoDate = null;
+    if (temEquip) {
+      prazoDate =
+        nd >= 1
+          ? endOfSchoolDayAfter_(now, nd)
+          : validLoanDeadline_(prazoIso, now);
+      if (!prazoDate) return { ok: false, error: "prazo_invalido" };
+    }
+    // Pré-validação atómica de todo o kit antes de gravar qualquer linha
+    for (let i = 0; i < resolved.length; i++) {
+      const line = resolved[i];
+      if (line.item.categoria === "consumivel") {
+        const disp = arredSaldo_(saldoItem_(line.item));
+        if (arredSaldo_(line.qty) > disp) {
+          return {
+            ok: false,
+            error: "sem_stock",
+            itemNome: line.item.nome,
+            disponivel: disp,
+          };
+        }
+      } else {
+        const livres = availableOf_(line.item);
+        if (line.qty > livres) {
+          return {
+            ok: false,
+            error: "sem_stock",
+            itemNome: line.item.nome,
+            disponivel: livres,
+          };
+        }
+        const dispRes = livres - reservedUnits_(line.item.id, p.pinHash, now, prazoDate);
+        if (line.qty > dispRes) {
+          return {
+            ok: false,
+            error: "reservado",
+            itemNome: line.item.nome,
+            disponivel: Math.max(0, dispRes),
+          };
+        }
+      }
+    }
+
+    const pid = pedidoIdValido_(pedidoId);
+    let feitos = 0;
+    for (let i = 0; i < resolved.length; i++) {
+      const line = resolved[i];
+      const tipo = line.item.categoria === "consumivel" ? "consumo" : "levantamento";
+      const r = registarMovimentoCore_(
+        line.cab.id,
+        line.item.id,
+        p.pinHash,
+        tipo,
+        line.qty,
+        "",
+        null,
+        null,
+        {
+          prazoDate: tipo === "levantamento" ? prazoDate : null,
+          pedidoId: pid ? pid + "-k" + i : "",
+        },
+      );
+      if (!r || !r.res || !r.res.ok) {
+        return (r && r.res) || { ok: false, error: "erro_interno" };
+      }
+      if (r.depois && r.depois.item) touched.push(r.depois.item);
+      feitos++;
+    }
+    return {
+      ok: true,
+      feitos: feitos,
+      prazo: prazoDate ? prazoDate.toISOString() : "",
+    };
+  });
+
+  if (chave && res && res.ok) guardarCacheJson_(chave, res, 600);
+  if (touched.length) {
+    touched.forEach((it) => {
+      try {
+        checkAndNotifyLowStock_(it);
+      } catch (e) {}
+    });
+  }
+  return res;
+}
+
+function api_profDevolverKit(token, kitId, pedidoId) {
+  const p = checkProf_(token);
+  if (!p) return { ok: false, error: "sessao_invalida" };
+  const kitRow = rowsToObjects_(sheet_(SHEETS.KIT)).find(
+    (k) => k.id === String(kitId || "") && k.pinHash === p.pinHash,
+  );
+  if (!kitRow) return { ok: false, error: "nao_encontrado" };
+  const itens = parseKitItens_(kitRow.itensJson);
+  if (!itens.length) return { ok: false, error: "kit_vazio" };
+
+  const pid = pedidoIdValido_(pedidoId);
+  return withStockLock_(function () {
+    let feitos = 0;
+    for (let i = 0; i < itens.length; i++) {
+      const it = itemPorId_(itens[i].itemId);
+      if (!it || it.categoria !== "equipamento") continue;
+      const held = posseQtd_(it.id, p.pinHash);
+      if (held <= 0) continue;
+      const qDevolver = Math.min(Math.floor(itens[i].qty), Math.floor(held));
+      if (qDevolver <= 0) continue;
+      const r = registarMovimentoCore_(
+        it.armarioId,
+        it.id,
+        p.pinHash,
+        "devolucao",
+        qDevolver,
+        "ok",
+        null,
+        null,
+        { pedidoId: pid ? pid + "-dk" + i : "" },
+      );
+      if (r && r.res && r.res.ok) feitos++;
+    }
+    if (!feitos) return { ok: false, error: "nada_por_devolver" };
+    return { ok: true, feitos: feitos };
+  });
 }
 
 /* ===================== MÓDULO DE COMPUTADORES — FASE 1 =====================
@@ -8487,6 +9850,33 @@ function api_adminSetComputadorEstado(token, id, estado) {
   SpreadsheetApp.flush();
   pcCtxInvalidar_();
   return { ok: true };
+}
+
+function api_adminSetComputadoresEstado(token, ids, estado) {
+  if (!checkAdmin_(token)) return { ok: false, error: "sessao_invalida" };
+  if (PC_ESTADOS.indexOf(estado) === -1)
+    return { ok: false, error: "estado_invalido" };
+  if (!Array.isArray(ids) || !ids.length || ids.length > 500)
+    return { ok: false, error: "dados_invalidos" };
+  const idSet = {};
+  ids.forEach((id) => {
+    const k = String(id || "").trim();
+    if (k) idSet[k] = true;
+  });
+  const sh = sheet_(SHEETS.PC);
+  const rows = rowsToObjects_(sh).filter((x) => idSet[String(x.id)]);
+  if (!rows.length) return { ok: false, error: "nao_encontrado" };
+  const headers = sh.getRange(1, 1, 1, sh.getLastColumn()).getValues()[0];
+  const colEst = headers.indexOf("estado") + 1;
+  const colAt = headers.indexOf("atualizadoEm") + 1;
+  const agora = nowIso_();
+  rows.forEach((c) => {
+    if (colEst > 0) sh.getRange(c._row, colEst).setValue(estado);
+    if (colAt > 0) sh.getRange(c._row, colAt).setValue(agora);
+  });
+  SpreadsheetApp.flush();
+  pcCtxInvalidar_();
+  return { ok: true, atualizados: rows.length };
 }
 
 function api_adminDeleteComputador(token, id) {
@@ -9351,6 +10741,149 @@ function pcFecharSessoesDaSala_(salaId, motivo, quandoIso) {
     pcFecharSessao_(sh, s, motivo, quandoIso, lista.headers),
   );
   return ativas.length;
+}
+
+// Fecho em massa pelo administrador (abertura de sala + todas as sessões ativas da sala).
+function api_adminFecharSala(token, aberturaId, salaId) {
+  if (!checkAdmin_(token)) return { ok: false, error: "sessao_invalida" };
+  const lock = LockService.getScriptLock();
+  if (!lock.tryLock(15000)) return { ok: false, error: "ocupado" };
+  try {
+    const sh = sheet_(SHEETS.ABERTURA);
+    let a = null;
+    if (aberturaId) {
+      a =
+        rowsTail_(sh, PC_TAIL_ABERTURAS).find((x) => x.id === aberturaId) ||
+        rowsToObjects_(sh).find((x) => x.id === aberturaId) ||
+        null;
+    }
+    const targetSalaId = String(
+      (a && a.salaId) || salaId || "",
+    ).trim();
+    if (!targetSalaId) return { ok: false, error: "sala_invalida" };
+
+    const quando = nowIso_();
+    let aberturaFechada = false;
+    if (a && a.estado === "aberta") {
+      const headers = sh
+        .getRange(1, 1, 1, Math.max(sh.getLastColumn(), 1))
+        .getValues()[0];
+      const set = (col, v) => {
+        const k = headers.indexOf(col) + 1;
+        if (k > 0) sh.getRange(a._row, k).setValue(v);
+      };
+      set("estado", "fechada");
+      set("fimEfetivo", quando);
+      set("fechadoPorPinHash", "");
+      set("fechadoPorNome", "Administração");
+      set("fechadoPorRole", "admin");
+      aberturaFechada = true;
+    }
+    const fechadas = pcFecharSessoesDaSala_(targetSalaId, "fecho_sala", quando);
+    SpreadsheetApp.flush();
+    return {
+      ok: true,
+      aberturaFechada: aberturaFechada,
+      sessoesFechadas: fechadas,
+      salaId: targetSalaId,
+      salaNome: (a && a.salaNome) || "",
+    };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+// Deteta aberturas que expiraram com PCs ainda ativos, ou que fecharam automaticamente hoje com sessões encerradas à força.
+function pcAlertasAberturaExpirada_(agora, aberturasOpt, sessoesOpt) {
+  const now = agora || new Date();
+  const nowMs = now.getTime();
+  const hojeKey = dayKey_(now);
+  const aberturas =
+    aberturasOpt || rowsTail_(sheet_(SHEETS.ABERTURA), PC_TAIL_ABERTURAS);
+  const sessoes =
+    sessoesOpt || rowsTail_(sheet_(SHEETS.SESSAO), PC_TAIL_SESSOES);
+
+  const ativasPorSala = {};
+  const fechadasAutoPorSala = {};
+  sessoes.forEach((s) => {
+    const sid = String(s.salaId || "");
+    if (!sid) return;
+    if (String(s.estado) === "ativa") {
+      (ativasPorSala[sid] = ativasPorSala[sid] || []).push(s);
+    } else if (
+      String(s.estado) === "fechada" &&
+      String(s.motivoFim) === "fecho_sala"
+    ) {
+      (fechadasAutoPorSala[sid] = fechadasAutoPorSala[sid] || []).push(s);
+    }
+  });
+
+  const out = [];
+  aberturas.forEach((a) => {
+    const sid = String(a.salaId || "");
+    if (!sid) return;
+    if (String(a.estado) === "aberta") {
+      const fpMs = a.fimPrevisto ? Date.parse(a.fimPrevisto) : NaN;
+      const atv = ativasPorSala[sid] || [];
+      if (!isNaN(fpMs) && fpMs <= nowMs && atv.length > 0) {
+        out.push({
+          id: a.id,
+          salaId: sid,
+          salaNome: a.salaNome || "",
+          motivo: a.motivo || "",
+          abertoPorPinHash: a.abertoPorPinHash || "",
+          abertoPorNome: a.abertoPorNome || "",
+          fimPrevisto: a.fimPrevisto || "",
+          fimEfetivo: "",
+          estado: "aberta",
+          expiradaAtiva: true,
+          pcsCount: atv.length,
+          pcsNomes: atv
+            .map((s) => s.computadorNome || s.computadorId)
+            .filter(Boolean),
+        });
+      }
+      return;
+    }
+    if (
+      String(a.estado) === "fechada" &&
+      String(a.fechadoPorNome || "") === "Automático"
+    ) {
+      const refIso = a.fimEfetivo || a.fimPrevisto || "";
+      const refMs = refIso ? Date.parse(refIso) : NaN;
+      if (isNaN(refMs)) return;
+      if (dayKey_(new Date(refMs)) !== hojeKey) return;
+      const cand = (fechadasAutoPorSala[sid] || []).filter((s) => {
+        if (s.aberturaId && String(s.aberturaId) === String(a.id)) return true;
+        const sfMs = s.fim ? Date.parse(s.fim) : NaN;
+        return !isNaN(sfMs) && Math.abs(sfMs - refMs) <= 120000;
+      });
+      if (cand.length > 0) {
+        out.push({
+          id: a.id,
+          salaId: sid,
+          salaNome: a.salaNome || "",
+          motivo: a.motivo || "",
+          abertoPorPinHash: a.abertoPorPinHash || "",
+          abertoPorNome: a.abertoPorNome || "",
+          fimPrevisto: a.fimPrevisto || "",
+          fimEfetivo: a.fimEfetivo || "",
+          estado: "fechada",
+          expiradaAtiva: false,
+          pcsCount: cand.length,
+          pcsNomes: cand
+            .map((s) => s.computadorNome || s.computadorId)
+            .filter(Boolean),
+        });
+      }
+    }
+  });
+  out.sort(
+    (x, y) =>
+      (y.expiradaAtiva ? 1 : 0) - (x.expiradaAtiva ? 1 : 0) ||
+      String(y.fimPrevisto).localeCompare(String(x.fimPrevisto)),
+  );
+  return out.slice(0, 30);
 }
 
 // Fecho automático das aberturas que passaram da hora.
@@ -10367,6 +11900,7 @@ function movObjPublico_(m) {
     prazo: m.prazo || "",
     danoMarcadoEm: m.danoMarcadoEm || "",
     devolucaoOrigem: m.devolucaoOrigem || "",
+    nota: m.nota || "",
   };
 }
 // filtros: { q, de, ate (aaaa-mm-dd), armarioId, tipo, soDanificados }. cursor: nº da linha onde continuar (de "proximo").
@@ -10513,6 +12047,9 @@ function api_adminGraficos(token, meses, armarioId) {
       .map((k) => ({ label: k, value: o[k] }))
       .sort((a, b) => b.value - a.value)
       .slice(0, n);
+
+  const ocupacaoSalas = graficosOcupacaoSalas_(first);
+
   return {
     ok: true,
     meses: ms,
@@ -10524,6 +12061,231 @@ function api_adminGraficos(token, meses, armarioId) {
       unidade: u,
       linhas: top(consU[u], 12),
     })),
+    ocupacaoSalas: ocupacaoSalas,
+  };
+}
+
+function graficosOcupacaoSalas_(firstYYYYMM) {
+  const now = new Date();
+  const nowMs = now.getTime();
+  const partsIni = String(firstYYYYMM || "").split("-");
+  const yr = Number(partsIni[0]) || now.getFullYear();
+  const mo = (Number(partsIni[1]) || 1) - 1;
+  const startDt = new Date(yr, mo, 1, 0, 0, 0, 0);
+  const startMs = startDt.getTime();
+
+  // Contar dias úteis no intervalo [startDt .. now] para estimar semanas de aulas
+  let diasUteis = 0;
+  const cur = new Date(startDt.getTime());
+  while (cur.getTime() <= nowMs) {
+    const dw = cur.getDay();
+    if (dw >= 1 && dw <= 5) diasUteis++;
+    cur.setDate(cur.getDate() + 1);
+  }
+  const semanas = Math.max(1, diasUteis / 5);
+
+  const salas = rowsToObjects_(sheet_(SHEETS.SAL));
+  const pcs = rowsToObjects_(sheet_(SHEETS.PC));
+  const horarios = rowsToObjects_(sheet_(SHEETS.HORARIO)).map(horarioNorm_);
+  const sessoes = rowsToObjects_(sheet_(SHEETS.SESSAO)).filter(
+    (s) => String(s.inicio || "").slice(0, 7) >= firstYYYYMM,
+  );
+  const aberturas = rowsToObjects_(sheet_(SHEETS.ABERTURA)).filter(
+    (a) => String(a.inicio || "").slice(0, 7) >= firstYYYYMM,
+  );
+
+  const salaMeta = {};
+  salas.forEach((s) => {
+    salaMeta[String(s.id)] = {
+      id: String(s.id),
+      nome: s.nome || String(s.id),
+      pcsTotal: 0,
+      pcsAtivos: 0,
+      horasSemHor: 0,
+      horasAbr: 0,
+      aberturas: 0,
+      sessoes: 0,
+      horasUsadas: 0,
+    };
+  });
+  pcs.forEach((c) => {
+    const sid = String(c.salaId || "");
+    if (!salaMeta[sid]) {
+      salaMeta[sid] = {
+        id: sid || "_sem_sala",
+        nome: c.sala || "Sem sala",
+        pcsTotal: 0,
+        pcsAtivos: 0,
+        horasSemHor: 0,
+        horasAbr: 0,
+        aberturas: 0,
+        sessoes: 0,
+        horasUsadas: 0,
+      };
+    }
+    salaMeta[sid].pcsTotal++;
+    if (String(c.estado || "ativo") !== "inativo") salaMeta[sid].pcsAtivos++;
+  });
+  horarios.forEach((h) => {
+    if (h.invalido || !salaMeta[h.salaId]) return;
+    const mi = pcHHMMToMin_(h.inicio),
+      mf = pcHHMMToMin_(h.fim);
+    if (mi !== null && mf !== null && mf > mi) {
+      salaMeta[h.salaId].horasSemHor += (mf - mi) / 60;
+    }
+  });
+  aberturas.forEach((a) => {
+    const sid = String(a.salaId || "");
+    if (!salaMeta[sid]) return;
+    salaMeta[sid].aberturas++;
+    const ti = a.inicio ? Date.parse(a.inicio) : NaN;
+    const tf = (a.fimEfetivo || a.fimPrevisto)
+      ? Date.parse(a.fimEfetivo || a.fimPrevisto)
+      : NaN;
+    if (!isNaN(ti) && !isNaN(tf) && tf > ti) {
+      salaMeta[sid].horasAbr += Math.min(14, (tf - ti) / 3600000);
+    }
+  });
+
+  const dowBuckets = [
+    { dow: 1, label: "Seg", sessoes: 0, horas: 0 },
+    { dow: 2, label: "Ter", sessoes: 0, horas: 0 },
+    { dow: 3, label: "Qua", sessoes: 0, horas: 0 },
+    { dow: 4, label: "Qui", sessoes: 0, horas: 0 },
+    { dow: 5, label: "Sex", sessoes: 0, horas: 0 },
+    { dow: 6, label: "Sáb/Dom", sessoes: 0, horas: 0 },
+  ];
+  const dayMap = {};
+  const pcMap = {};
+  let totalSessoes = 0;
+  let totalHoras = 0;
+
+  sessoes.forEach((s) => {
+    const ti = s.inicio ? Date.parse(s.inicio) : NaN;
+    if (isNaN(ti) || ti < startMs - 86400000) return;
+    const tfRaw =
+      String(s.estado) === "ativa"
+        ? Math.min(nowMs, (s.fimPrevisto ? Date.parse(s.fimPrevisto) : nowMs) || nowMs)
+        : (s.fim ? Date.parse(s.fim) : Date.parse(s.fimPrevisto));
+    const tf = isNaN(tfRaw) ? ti : tfRaw;
+    const hrs = Math.max(0, Math.min(24, (tf - ti) / 3600000));
+
+    totalSessoes++;
+    totalHoras += hrs;
+
+    const sid = String(s.salaId || "_sem_sala");
+    if (!salaMeta[sid]) {
+      salaMeta[sid] = {
+        id: sid,
+        nome: s.salaNome || "Sem sala",
+        pcsTotal: 1,
+        pcsAtivos: 1,
+        horasSemHor: 0,
+        horasAbr: 0,
+        aberturas: 0,
+        sessoes: 0,
+        horasUsadas: 0,
+      };
+    }
+    salaMeta[sid].sessoes++;
+    salaMeta[sid].horasUsadas += hrs;
+
+    const pid = String(s.computadorId || s.computadorNome || "PC");
+    if (!pcMap[pid]) {
+      pcMap[pid] = {
+        label:
+          (s.computadorNome || pid) +
+          (s.salaNome ? " (" + s.salaNome + ")" : ""),
+        nome: s.computadorNome || pid,
+        sala: s.salaNome || "",
+        sessoes: 0,
+        horas: 0,
+      };
+    }
+    pcMap[pid].sessoes++;
+    pcMap[pid].horas += hrs;
+
+    const lp = localParts_(new Date(ti));
+    const dbIdx = lp.dow >= 1 && lp.dow <= 5 ? lp.dow - 1 : 5;
+    dowBuckets[dbIdx].sessoes++;
+    dowBuckets[dbIdx].horas += hrs;
+
+    if (!dayMap[lp.day]) dayMap[lp.day] = { data: lp.day, sessoes: 0, horas: 0 };
+    dayMap[lp.day].sessoes++;
+    dayMap[lp.day].horas += hrs;
+  });
+
+  const round1 = (x) => Math.round((Number(x) || 0) * 10) / 10;
+  const porSala = Object.keys(salaMeta)
+    .map((k) => {
+      const m = salaMeta[k];
+      const capSalaHoras = m.horasSemHor * semanas + m.horasAbr;
+      const capPcHoras = capSalaHoras * Math.max(1, m.pcsAtivos);
+      const taxa =
+        capPcHoras > 0
+          ? Math.min(100, round1((m.horasUsadas / capPcHoras) * 100))
+          : null;
+      return {
+        id: m.id,
+        nome: m.nome,
+        pcsAtivos: m.pcsAtivos,
+        aberturas: m.aberturas,
+        sessoes: m.sessoes,
+        horasUsadas: round1(m.horasUsadas),
+        capacidadeHoras: round1(capPcHoras),
+        taxaOcupacao: taxa,
+      };
+    })
+    .filter((r) => r.sessoes > 0 || r.pcsAtivos > 0 || r.aberturas > 0)
+    .sort((a, b) => b.horasUsadas - a.horasUsadas || b.sessoes - a.sessoes);
+
+  const pcsMaisUsados = Object.keys(pcMap)
+    .map((k) => ({
+      label: pcMap[k].label,
+      nome: pcMap[k].nome,
+      sala: pcMap[k].sala,
+      sessoes: pcMap[k].sessoes,
+      value: round1(pcMap[k].horas),
+    }))
+    .sort((a, b) => b.value - a.value || b.sessoes - a.sessoes)
+    .slice(0, 12);
+
+  const datasPico = Object.keys(dayMap)
+    .map((d) => ({
+      data: d,
+      sessoes: dayMap[d].sessoes,
+      horas: round1(dayMap[d].horas),
+    }))
+    .sort((a, b) => b.sessoes - a.sessoes || b.horas - a.horas)
+    .slice(0, 5);
+
+  const diasSemana = dowBuckets.map((b) => ({
+    label: b.label,
+    sessoes: b.sessoes,
+    horas: round1(b.horas),
+  }));
+
+  const topDia = diasSemana
+    .slice()
+    .sort((a, b) => b.sessoes - a.sessoes || b.horas - a.horas)[0];
+  const topSala = porSala[0];
+
+  return {
+    resumo: {
+      totalSessoes: totalSessoes,
+      totalHoras: round1(totalHoras),
+      totalAberturas: aberturas.length,
+      salaMaisUsada:
+        topSala && topSala.sessoes > 0 ? topSala.nome : "—",
+      diaPico:
+        topDia && topDia.sessoes > 0
+          ? topDia.label + " (" + topDia.sessoes + " sessões)"
+          : "—",
+    },
+    porSala: porSala,
+    diasSemana: diasSemana,
+    datasPico: datasPico,
+    pcsMaisUsados: pcsMaisUsados,
   };
 }
 
@@ -11486,7 +13248,7 @@ function api_adminHorarioCopiar(token, o) {
   return r;
 }
 
-// lista = [{dia, inicio, fim, tipo, etiqueta}] (o cliente já pré-visualizou; o servidor volta a validar cada linha).
+// lista = [{salaId?, dia, inicio, fim, tipo, etiqueta}] (aceita uma sala fixa ou blocos com salaId próprio).
 function api_adminHorarioImportar(token, salaId, lista, substituir) {
   if (!checkAdmin_(token)) return { ok: false, error: "sessao_invalida" };
   if (!Array.isArray(lista) || !lista.length)
@@ -11494,18 +13256,33 @@ function api_adminHorarioImportar(token, salaId, lista, substituir) {
   if (lista.length > HORARIO_IMPORT_MAX)
     return { ok: false, error: "lista_grande" };
   const salas = rowsToObjects_(sheet_(SHEETS.SAL));
-  const sala = salas.find((s) => String(s.id) === String(salaId || ""));
-  if (!sala) return { ok: false, error: "sala_invalida" };
+  const salaMap = {};
+  salas.forEach((s) => {
+    salaMap[String(s.id)] = s;
+  });
+  const defSala = salaMap[String(salaId || "")] || null;
   const subst = substituir === true;
   const r = withStockLock_(function () {
     const st = horarioFolha_();
-    const atuais = subst ? [] : st.rows;
+    const targetSalas = {};
+    if (defSala) targetSalas[String(defSala.id)] = true;
+    lista.forEach((it) => {
+      const sid = String((it && it.salaId) || (defSala && defSala.id) || "");
+      if (salaMap[sid]) targetSalas[sid] = true;
+    });
+    if (!Object.keys(targetSalas).length)
+      return { ok: false, error: "sala_invalida" };
+
+    const atuais = subst
+      ? st.rows.filter((x) => !targetSalas[String(x.salaId)])
+      : st.rows;
     const novos = [];
     const results = [];
     lista.forEach((it, i) => {
+      const sid = String((it && it.salaId) || (defSala && defSala.id) || "");
       const v = horarioValidar_(
         Object.assign({}, it && typeof it === "object" ? it : {}, {
-          salaId: sala.id,
+          salaId: sid,
         }),
         salas,
       );
@@ -11529,17 +13306,26 @@ function api_adminHorarioImportar(token, salaId, lista, substituir) {
       return { ok: false, error: "nada_a_importar", results: results };
     let removidos = 0;
     if (subst) {
-      const del = st.rows.filter((x) => x.salaId === String(sala.id));
+      const salasSubst = {};
+      novos.forEach((b) => {
+        salasSubst[String(b.salaId)] = true;
+      });
+      if (defSala) salasSubst[String(defSala.id)] = true;
+      const del = st.rows.filter((x) => salasSubst[String(x.salaId)]);
       removidos = del.length;
       if (del.length) deleteRowsOf_(st.sh, del);
     }
     horarioAcrescentar_(st, novos);
     horarioFim_();
+    const nomesSalas = Object.keys(targetSalas)
+      .map((id) => (salaMap[id] ? salaMap[id].nome : id))
+      .join(", ");
     return {
       ok: true,
       criados: novos.length,
       ignorados: lista.length - novos.length,
       removidos: removidos,
+      salasNome: nomesSalas,
       results: results,
     };
   });
@@ -11548,7 +13334,7 @@ function api_adminHorarioImportar(token, salaId, lista, substituir) {
       "importou " +
         r.criados +
         " bloco(s) para " +
-        sala.nome +
+        (r.salasNome || (defSala ? defSala.nome : "salas")) +
         (subst ? " (substituindo " + r.removidos + ")" : "") +
         ", " +
         r.ignorados +
