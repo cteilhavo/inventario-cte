@@ -54,7 +54,7 @@ var API_URL = String(window.API_URL || '').trim();
 var API_TIMEOUT_MS = 30000;
 // Tem de coincidir com CODE_REV no Code.gs. Serve só de diagnóstico: se o servidor
 // publicado (ou a página em cache) estiver noutra versão, a pré-visualização avisa.
-var CODE_REV_ESPERADA = '2026-12-08-a';
+var CODE_REV_ESPERADA = '2026-12-19-a';
 (function verificarConfiguracao(){
   if (/^https:\/\/.+/.test(API_URL)) return;
   window.addEventListener('load', function(){
