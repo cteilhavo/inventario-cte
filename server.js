@@ -30,6 +30,12 @@ app.get('/prof', (req, res) => {
   res.redirect(302, '/?prof=1');
 });
 
+app.get('/vendor/jsqr.js', (req, res) => {
+  res.setHeader('Content-Type', 'application/javascript; charset=utf-8');
+  res.setHeader('Cache-Control', 'public, max-age=604800');
+  res.sendFile(path.join(ROOT_DIR, 'node_modules', 'jsqr', 'dist', 'jsQR.js'));
+});
+
 app.use(
   express.static(ROOT_DIR, {
     dotfiles: 'ignore',

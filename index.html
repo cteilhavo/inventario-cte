@@ -713,13 +713,13 @@
         <h1>Gestão de material, salas e equipamentos num só lugar.</h1>
         <p class="lp-lead">Sistema interno da Escola Secundária Dr. João Carlos Celestino Gomes para requisitar e devolver material, reservar equipamento e registar a utilização das salas tecnológicas através de código QR e PIN pessoal.</p>
         <div class="lp-actions">
-          <a class="btn lp-btn-primary" href="./?prof=1">Entrar na área do professor</a>
-          <a class="btn secondary lp-btn-secondary" href="#como-funciona">Como funciona</a>
+          <button class="btn lp-btn-primary" id="lp-scan-btn" type="button"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8V6a2 2 0 012-2h2"/><path d="M16 4h2a2 2 0 012 2v2"/><path d="M20 16v2a2 2 0 01-2 2h-2"/><path d="M8 20H6a2 2 0 01-2-2v-2"/><rect x="8" y="8" width="8" height="8" rx="1"/></svg>Digitalizar código QR</button>
+          <a class="btn secondary lp-btn-secondary" href="./?prof=1">Área do professor</a>
         </div>
-        <p class="lp-note">Alunos: digitalizem o código QR colado na valência ou no computador para registar movimentos e sessões.</p>
+        <p class="lp-note">Alunos: digitalizem o código QR colado na valência ou no computador aqui mesmo ou com a câmara do telemóvel.</p>
       </div>
       <div class="lp-hero-media">
-        <img src="/src/assets/images/cte_workshop_lab_1797694912824.jpg" alt="Bancada do laboratório tecnológico do CTE com impressora 3D e componentes eletrónicos" referrerpolicy="no-referrer">
+        <img src="cte-workshop-lab.jpg" alt="Bancada do laboratório tecnológico do CTE com impressora 3D e componentes eletrónicos" referrerpolicy="no-referrer">
       </div>
     </section>
 
@@ -827,7 +827,7 @@
 <div id="kiosk-root" class="stage hidden">
   <div class="entry-shell">
     <aside class="entry-visual" aria-label="Centro Tecnológico Especializado">
-      <img class="entry-photo" src="/src/assets/images/cte_workshop_lab_1797694912824.jpg" alt="Bancada do laboratório tecnológico do CTE com impressora 3D e componentes eletrónicos" referrerpolicy="no-referrer">
+      <img class="entry-photo" src="cte-workshop-lab.jpg" alt="Bancada do laboratório tecnológico do CTE com impressora 3D e componentes eletrónicos" referrerpolicy="no-referrer">
       <div class="entry-scrim" aria-hidden="true"></div>
       <div class="entry-visual-inner">
         <a class="entry-visual-brand" href="./">
@@ -1026,7 +1026,7 @@
 
   <div class="entry-shell auth-shell">
     <aside class="entry-visual" aria-label="Centro Tecnológico Especializado">
-      <img class="entry-photo" src="/src/assets/images/cte_workshop_lab_1797694912824.jpg" alt="Bancada do laboratório tecnológico do CTE com impressora 3D e componentes eletrónicos" referrerpolicy="no-referrer">
+      <img class="entry-photo" src="cte-workshop-lab.jpg" alt="Bancada do laboratório tecnológico do CTE com impressora 3D e componentes eletrónicos" referrerpolicy="no-referrer">
       <div class="entry-scrim" aria-hidden="true"></div>
       <div class="entry-visual-inner">
         <a class="entry-visual-brand" href="./">
@@ -1206,7 +1206,7 @@
 
   <div class="entry-shell auth-shell">
     <aside class="entry-visual" aria-label="Centro Tecnológico Especializado">
-      <img class="entry-photo" src="/src/assets/images/cte_workshop_lab_1797694912824.jpg" alt="Bancada do laboratório tecnológico do CTE com impressora 3D e componentes eletrónicos" referrerpolicy="no-referrer">
+      <img class="entry-photo" src="cte-workshop-lab.jpg" alt="Bancada do laboratório tecnológico do CTE com impressora 3D e componentes eletrónicos" referrerpolicy="no-referrer">
       <div class="entry-scrim" aria-hidden="true"></div>
       <div class="entry-visual-inner">
         <a class="entry-visual-brand" href="./">
@@ -1256,18 +1256,18 @@
       <div class="nav-top"><span class="brand"><img class="brand-mark" src="logo-cte.svg" width="24" height="24" alt="" aria-hidden="true"><span>Inventário CTE</span></span><button class="icon-btn" id="nav-collapse" type="button" title="Recolher / expandir o menu" aria-label="Recolher ou expandir o menu"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg></button></div>
       <nav class="nav" aria-label="Painel de administração">
         <div class="nav-group">Visão geral</div>
-        <button class="tab-btn active" data-tab="home" data-label="Início" title="Início" aria-label="Início"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l9-8 9 8"/><path d="M5 10v10h14V10"/></svg><span class="lbl">Início</span></button>
+        <button class="tab-btn active mob-keep" data-tab="home" data-label="Início" title="Início" aria-label="Início"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l9-8 9 8"/><path d="M5 10v10h14V10"/></svg><span class="lbl">Início</span></button>
         <button class="tab-btn" data-tab="charts" data-label="Gráficos" title="Gráficos" aria-label="Gráficos"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V4"/><path d="M4 20h16"/><rect x="8" y="12" width="3" height="5"/><rect x="13" y="8" width="3" height="9"/><rect x="18" y="14" width="2" height="3"/></svg><span class="lbl">Gráficos</span></button>
 
         <div class="nav-group">Espaço e material</div>
         <button class="tab-btn" data-tab="cabs" data-label="Inventário" title="Inventário" aria-label="Inventário"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg><span class="lbl">Inventário</span></button>
-        <button class="tab-btn" data-tab="stock" data-label="Stock atual" title="Stock atual" aria-label="Stock atual"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 8l-9-5-9 5 9 5 9-5z"/><path d="M3 8v8l9 5 9-5V8"/><path d="M12 13v8"/></svg><span class="lbl">Stock atual</span><em class="cnt hidden" id="cnt-stock"></em></button>
+        <button class="tab-btn mob-keep" data-tab="stock" data-label="Stock atual" title="Stock atual" aria-label="Stock atual"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 8l-9-5-9 5 9 5 9-5z"/><path d="M3 8v8l9 5 9-5V8"/><path d="M12 13v8"/></svg><span class="lbl">Stock</span><em class="cnt hidden" id="cnt-stock"></em></button>
         <button class="tab-btn" data-tab="pcs" data-label="Computadores" title="Computadores" aria-label="Computadores"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8"/><path d="M12 16v4"/></svg><span class="lbl">Computadores</span></button>
         <button class="tab-btn" data-tab="rsv" data-label="Reservas" title="Reservas" aria-label="Reservas"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M8 3v4M16 3v4M3 10h18"/></svg><span class="lbl">Reservas</span></button>
 
         <div class="nav-group">Acompanhamento</div>
-        <button class="tab-btn" data-tab="req" data-label="Pedidos" title="Pedidos" aria-label="Pedidos"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 13l3-8h12l3 8"/><path d="M3 13v6h18v-6h-5l-1 3H9l-1-3H3z"/></svg><span class="lbl">Pedidos</span><em class="cnt hidden" id="cnt-req"></em></button>
-        <button class="tab-btn" data-tab="dmg" data-label="Danificados" title="Danificados" aria-label="Danificados"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l10 18H2L12 3z"/><path d="M12 10v5"/><path d="M12 18h.01"/></svg><span class="lbl">Danificados</span><em class="cnt hidden" id="cnt-dmg"></em></button>
+        <button class="tab-btn mob-keep" data-tab="req" data-label="Pedidos" title="Pedidos" aria-label="Pedidos"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 13l3-8h12l3 8"/><path d="M3 13v6h18v-6h-5l-1 3H9l-1-3H3z"/></svg><span class="lbl">Pedidos</span><em class="cnt hidden" id="cnt-req"></em></button>
+        <button class="tab-btn mob-keep" data-tab="dmg" data-label="Danificados" title="Danificados" aria-label="Danificados"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l10 18H2L12 3z"/><path d="M12 10v5"/><path d="M12 18h.01"/></svg><span class="lbl">Avarias</span><em class="cnt hidden" id="cnt-dmg"></em></button>
         <button class="tab-btn" data-tab="fb" data-label="Feedback e bugs" title="Feedback e bugs" aria-label="Feedback e bugs"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12a8 8 0 01-11.5 7.2L4 20l1.1-4.3A8 8 0 1121 12z"/></svg><span class="lbl">Feedback</span><em class="cnt hidden" id="cnt-fb"></em></button>
         <button class="tab-btn" data-tab="hist" data-label="Histórico" title="Histórico" aria-label="Histórico"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><span class="lbl">Histórico</span></button>
 
@@ -1277,9 +1277,11 @@
 
         <div class="nav-group">Sistema</div>
         <button class="tab-btn" data-tab="settings" data-label="Definições" title="Definições" aria-label="Definições"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h10"/><path d="M18 7h2"/><circle cx="16" cy="7" r="2"/><path d="M4 17h2"/><path d="M10 17h10"/><circle cx="8" cy="17" r="2"/></svg><span class="lbl">Definições</span><em class="cnt hidden" id="cnt-settings"></em></button>
+
+        <button class="nav-btn mob-more-btn" id="nav-more-btn" type="button" aria-label="Mais secções" aria-expanded="false" aria-controls="admin-more-sheet"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg><span class="lbl">Mais</span><em class="cnt hidden" id="cnt-more"></em></button>
       </nav>
       <div class="nav-foot">
-        <a class="nav-btn" href="./" title="Abrir quiosque" aria-label="Quiosque"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M8 10h8M8 14h5"/></svg><span class="lbl">Quiosque</span></a>
+        <a class="nav-btn" href="./" title="Página inicial" aria-label="Página inicial"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M8 10h8M8 14h5"/></svg><span class="lbl">Início público</span></a>
         <button class="nav-btn" id="admin-refresh-all" type="button" title="Sincronizar tudo com a folha de cálculo" aria-label="Atualizar"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 10-2.3 5.7"/><path d="M20 4v7h-7"/></svg><span class="lbl">Atualizar</span></button>
         <div id="nav-theme-slot"></div>
       </div>
@@ -1307,7 +1309,24 @@
         <button class="home-tile" type="button" data-go="req"><span class="tile-ic tone-amber" aria-hidden="true"><svg class="ic" viewBox="0 0 24 24"><path d="M3 13l3-8h12l3 8"/><path d="M3 13v6h18v-6h-5l-1 3H9l-1-3H3z"/></svg></span><span class="n" id="home-req">0</span><b>Pedidos</b><small>à espera de resposta</small></button>
         <button class="home-tile" type="button" data-go="settings" data-sub="copias"><span class="tile-ic tone-emerald" aria-hidden="true"><svg class="ic" viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="M9 12l2 2 4-4"/></svg></span><span class="n" id="home-bk">—</span><b>Última cópia</b><small>de segurança</small></button>
       </div>
-      <div class="card"><h2>Precisa de atenção</h2><div id="home-list"></div></div>
+      <div class="card home-queue-card">
+        <div class="home-panel-head">
+          <div>
+            <h2>Pendências do dia</h2>
+            <p class="muted home-sync-meta" id="home-sync-meta">A sincronizar com a folha de cálculo…</p>
+          </div>
+          <button class="btn secondary home-sync-btn" id="home-sync-btn" type="button" aria-label="Atualizar painel">Atualizar</button>
+        </div>
+        <div class="home-filters" id="home-filters" role="tablist" aria-label="Filtrar pendências"></div>
+        <div id="home-list"></div>
+      </div>
+      <div class="card hidden" id="home-rsv-card">
+        <div class="home-panel-head">
+          <h2>Reservas ativas hoje</h2>
+          <button class="btn secondary home-sync-btn" type="button" id="home-rsv-go">Ver reservas</button>
+        </div>
+        <div id="home-rsv-list"></div>
+      </div>
     </div>
 
     <div class="panel" id="tab-cabs">
@@ -1550,7 +1569,7 @@
     </div>
 
     <div class="panel" id="tab-dmg">
-      <div class="card acc-rust">
+      <div class="card acc-rust" data-sub="registos" data-sub-label="Registos e por tratar">
         <span class="tag">equipamento danificado</span>
         <h2>Lista de equipamentos danificados</h2>
         <p class="muted">Cada devolução assinalada como danificada entra aqui "por avaliar". Muda o estado à medida que o equipamento é avaliado, reparado ou abatido. Todo o equipamento assinalado como danificado fica <b>indisponível</b> (quiosque e área do professor) enquanto estiver por avaliar ou em reparação. Para o voltar a disponibilizar, marca-o como <b>reparado</b> ou <b>libertado</b> (utilizável, sem reparação). O equipamento abatido deixa de contar para o stock.</p>
@@ -1569,6 +1588,23 @@
           <div><label>&nbsp;</label><div id="dmg-summary" class="muted" style="margin-top:10px"></div></div>
         </div>
         <div class="table-wrap"><table id="dmg-table"><thead><tr><th>Data</th><th>Valência</th><th>Item</th><th>Qtd.</th><th>Devolvido por</th><th>Funcional?</th><th>Dano / o que aconteceu</th><th>Estado</th><th>Nota</th><th aria-label="Ações"></th></tr></thead><tbody></tbody></table></div>
+      </div>
+      <div class="card" data-sub="historico" data-sub-label="Histórico por equipamento">
+        <span class="tag">manutenção</span>
+        <h2>Histórico de manutenção por equipamento</h2>
+        <p class="muted">Todas as avarias e intervenções agrupadas por equipamento e valência, para detetar equipamentos reincidentes e acompanhar reparações ao longo do tempo.</p>
+        <div class="grid3">
+          <div><label for="dmg-hist-filter">Mostrar</label>
+            <select id="dmg-hist-filter">
+              <option value="">Todos os equipamentos com registos</option>
+              <option value="open">Com ocorrências em aberto</option>
+              <option value="repeat">Reincidentes (2 ou mais ocorrências)</option>
+              <option value="abatido">Com registos abatidos</option>
+            </select></div>
+          <div><label for="dmg-hist-search">Pesquisar</label><input type="text" id="dmg-hist-search" placeholder="Equipamento, valência, nota…" autocomplete="off"></div>
+          <div><label>&nbsp;</label><div id="dmg-hist-summary" class="muted" style="margin-top:10px"></div></div>
+        </div>
+        <div class="table-wrap"><table id="dmg-hist-table"><thead><tr><th>Valência</th><th>Equipamento</th><th>Ocorrências</th><th>Em aberto</th><th>Reparadas</th><th>Abatidas</th><th>Último registo</th><th>Estado atual</th><th aria-label="Ações"></th></tr></thead><tbody></tbody></table></div>
       </div>
     </div>
 
@@ -2046,6 +2082,47 @@
       <div class="row-modal-actions">
         <button class="btn secondary" id="row-modal-close-btn" type="button">Fechar</button>
         <button class="btn" id="row-modal-save" type="button">Guardar</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Gaveta móvel de navegação ("Mais") para administração -->
+<div id="admin-more-sheet" class="mob-sheet hidden" role="dialog" aria-modal="true" aria-labelledby="admin-more-title">
+  <div class="mob-sheet-backdrop" data-close-sheet="1"></div>
+  <div class="mob-sheet-panel" role="document">
+    <div class="mob-sheet-handle" aria-hidden="true"></div>
+    <div class="mob-sheet-head">
+      <h3 id="admin-more-title">Menu de administração</h3>
+      <button class="icon-btn" id="admin-more-close" type="button" aria-label="Fechar menu" title="Fechar">✕</button>
+    </div>
+    <div class="mob-sheet-body" id="admin-more-body"></div>
+  </div>
+</div>
+
+<!-- Leitor de códigos QR pela câmara (página inicial pública) -->
+<div id="qr-scan-modal" class="em-modal hidden" role="dialog" aria-modal="true" aria-labelledby="qr-scan-title">
+  <div class="em-modal-card qr-scan-card" role="document">
+    <div class="em-modal-head">
+      <div>
+        <span class="em-modal-kicker">Acesso rápido</span>
+        <h3 id="qr-scan-title">Digitalizar código QR</h3>
+        <p class="em-hint">Aponta a câmara ao QR da valência, do computador ou da mesa do professor.</p>
+      </div>
+      <button class="icon-btn" id="qr-scan-close" type="button" aria-label="Fechar leitor QR" title="Fechar">✕</button>
+    </div>
+    <div class="em-modal-body">
+      <div class="qr-viewport" id="qr-viewport">
+        <video id="qr-video" playsinline muted autoplay></video>
+        <div class="qr-frame" aria-hidden="true"><span></span><span></span><span></span><span></span><div class="qr-scan-line"></div></div>
+        <canvas id="qr-canvas" class="hidden" aria-hidden="true"></canvas>
+      </div>
+      <p class="qr-scan-status muted" id="qr-scan-status" role="status">A pedir permissão para a câmara…</p>
+      <div class="qr-scan-actions">
+        <button class="btn secondary hidden" id="qr-torch-btn" type="button">Lanterna</button>
+        <label class="btn secondary qr-file-btn" for="qr-file-input">Escolher imagem com QR</label>
+        <input id="qr-file-input" type="file" accept="image/*" class="hidden">
+        <button class="btn secondary" id="qr-scan-cancel" type="button">Fechar</button>
       </div>
     </div>
   </div>

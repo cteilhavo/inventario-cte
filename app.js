@@ -111,6 +111,7 @@ function sessaoInvalidaGlobal_(name){
       var dash = document.getElementById('scr-admin-dash');
       if (adminState.token && dash && !dash.classList.contains('hidden')){
         adminState.token = '';
+        clearDashSnapshot_();
         toast('Sessão expirada. Inicia sessão outra vez.');
         showAdmin('scr-admin-login');
       }
@@ -1166,8 +1167,18 @@ function enterDashboard(){
   if (slot && tb.parentNode !== slot){ slot.appendChild(tb); tb.classList.add('in-menu'); }
   initNav_();
   loadAutomation_();
-  refreshDashboard();
-  setTimeout(prefetchAdmin_, 2500);
+  var cached = loadDashSnapshot_();
+  if (cached && cached.data){
+    dashCache = cached.data;
+    _dashSavedAt = cached.savedAt || 0;
+    renderAllAdminTabs();
+    setHomeSyncState_(true, _dashSavedAt);
+    refreshDashboard(true);
+  } else {
+    renderHomeSkeleton_();
+    setHomeSyncState_(true, 0);
+    refreshDashboard(false);
+  }
 }
 var _prefetchAdminAt = 0;
 // Carrega em segundo plano (escalonado) o que as Definições vão precisar.
@@ -1807,15 +1818,101 @@ document.getElementById('admin-refresh-all').addEventListener('click', function(
   refreshDashboard();
 });
 
+var DASH_SNAP_KEY = 'cte-admin-dash-cache-v1';
+var DASH_SNAP_MAX_AGE = 12 * 60 * 60 * 1000;
+var _dashSavedAt = 0;
+var _dashPrefetchDone = false;
 var dashCache = null;
 var _lastHistRows = []; // ids dos movimentos atualmente filtrados na tabela de histórico
+
+function sanitizeDashForCache_(data){
+  if (!data || typeof data !== 'object') return null;
+  try{
+    var copy = Object.assign({}, data);
+    if (Array.isArray(data.users)){
+      copy.users = data.users.map(function(u){
+        if (!u || typeof u !== 'object') return u;
+        var safe = Object.assign({}, u);
+        delete safe.pin;
+        return safe;
+      });
+    }
+    return copy;
+  } catch (e){ return null; }
+}
+function saveDashSnapshot_(data){
+  try{
+    var safe = sanitizeDashForCache_(data);
+    if (!safe) return;
+    _dashSavedAt = Date.now();
+    sessionStorage.setItem(DASH_SNAP_KEY, JSON.stringify({ savedAt: _dashSavedAt, data: safe }));
+  } catch (e){ /* sem espaço ou sessionStorage bloqueado */ }
+}
+function loadDashSnapshot_(){
+  try{
+    var raw = sessionStorage.getItem(DASH_SNAP_KEY);
+    if (!raw) return null;
+    var parsed = JSON.parse(raw);
+    if (!parsed || !parsed.data || !parsed.savedAt) return null;
+    if (Date.now() - parsed.savedAt > DASH_SNAP_MAX_AGE){ clearDashSnapshot_(); return null; }
+    return parsed;
+  } catch (e){ return null; }
+}
+function clearDashSnapshot_(){
+  _dashSavedAt = 0;
+  try{ sessionStorage.removeItem(DASH_SNAP_KEY); } catch (e){}
+}
+function setHomeSyncState_(loading, savedAt){
+  var meta = document.getElementById('home-sync-meta');
+  var btn1 = document.getElementById('home-sync-btn');
+  var btn2 = document.getElementById('admin-refresh-all');
+  if (btn1){ btn1.disabled = !!loading; btn1.classList.toggle('is-syncing', !!loading); btn1.textContent = loading ? 'A atualizar…' : 'Atualizar'; }
+  if (btn2){ btn2.classList.toggle('is-syncing', !!loading); }
+  if (!meta) return;
+  if (loading && savedAt){
+    meta.textContent = 'A atualizar… (a mostrar dados de ' + fmtHora_(savedAt) + ')';
+  } else if (loading){
+    meta.textContent = 'A carregar dados da folha de cálculo…';
+  } else if (savedAt){
+    meta.textContent = 'Atualizado às ' + fmtHora_(savedAt);
+  } else {
+    meta.textContent = 'Pronto para sincronizar';
+  }
+}
+function renderHomeSkeleton_(){
+  var wrap = document.getElementById('home-list');
+  if (!wrap) return;
+  wrap.innerHTML = '<div class="home-skel-list" aria-busy="true" aria-label="A carregar pendências">' +
+    '<div class="home-skel"></div><div class="home-skel short"></div><div class="home-skel"></div><div class="home-skel med"></div></div>';
+}
+
 function refreshDashboard(quiet){
+  setHomeSyncState_(true, _dashSavedAt);
   (quiet ? gsRunQ : gsRun)('api_adminDashboard', adminState.token).then(function(data){
-    if (!data.ok){ toast('Sessão expirada. Inicia sessão outra vez.'); showAdmin('scr-admin-login'); return; }
+    if (!data.ok){
+      clearDashSnapshot_();
+      setHomeSyncState_(false, 0);
+      toast('Sessão expirada. Inicia sessão outra vez.');
+      showAdmin('scr-admin-login');
+      return;
+    }
     dashCache = data;
+    saveDashSnapshot_(data);
+    setHomeSyncState_(false, _dashSavedAt);
     var pl = document.getElementById('prof-link'); if (pl) pl.textContent = (data.appUrl || '') + '?prof=1';
     renderAllAdminTabs();
-  }).catch(function(){ toast('Erro de ligação.'); });
+    if (!_dashPrefetchDone){
+      _dashPrefetchDone = true;
+      setTimeout(prefetchAdmin_, 800);
+    }
+  }).catch(function(){
+    setHomeSyncState_(false, _dashSavedAt);
+    if (!dashCache){
+      var wrap = document.getElementById('home-list');
+      if (wrap) wrap.innerHTML = '<p class="muted">Não foi possível carregar os dados agora. Tenta novamente com o botão Atualizar.</p>';
+    }
+    toast('Erro de ligação.');
+  });
 }
 
 // Só se desenha o separador que está à vista; os outros ficam "sujos" e desenham-se quando se abrem.
@@ -1826,7 +1923,7 @@ var TAB_RENDER = {
   users: function(){ renderUsersTab(dashCache); },
   stock: function(){ renderStockTab(); renderOutstandingTab(); },
   req: function(){ renderRequestsTab(); },
-  dmg: function(){ renderDamagedTab(); },
+  dmg: function(){ renderDamagedTab(); renderDmgHistoryTab_(); },
   fb: function(){ renderFbTab_(); },
   rsv: function(){ renderRsvTab_(); },
   hist: function(){ renderHistTab(); },
@@ -3627,6 +3724,20 @@ function renderDamagedTab(){
           options: Object.keys(DMG_LABELS).map(function(k){ return { value: k, label: DMG_LABELS[k] }; }) },
         { key: 'nota', label: 'Nota do responsável', type: 'textarea', value: d.nota || '', maxlength: 300, placeholder: 'ex.: enviado para reparação, peça encomendada' }
       ],
+      actions: [
+        {
+          label: 'Ver histórico deste equipamento',
+          className: 'btn secondary',
+          onClick: function(){
+            closeRowModal_();
+            var grp = dmgHistoryGroups_().filter(function(g){
+              return g.key === dmgEquipKey_(d.armarioNome, d.itemNome);
+            })[0];
+            if (grp) openDmgTimelineModal_(grp);
+            else toast('Sem histórico adicional para este equipamento.');
+          }
+        }
+      ],
       onSave: function(v){
         if (v.estado === 'abatido' && d.estadoReparacao !== 'abatido' && !confirm('Abater "' + d.itemNome + '"? Deixa de contar para o stock disponível.')) return;
         closeRowModal_();
@@ -3647,6 +3758,142 @@ function setDamageStatus_(d, estado, nota){
 }
 ['dmg-filter-estado', 'dmg-search'].forEach(function(id){
   ligarFiltro_(document.getElementById(id), renderDamagedTab);
+});
+
+/* ---- Histórico de manutenção por equipamento (agrupado a partir de dashCache.damaged) ---- */
+function dmgEquipKey_(armario, item){
+  return fold(String(armario || '').trim()) + '||' + fold(String(item || '').trim());
+}
+function dmgHistoryGroups_(){
+  var map = {}, out = [];
+  ((dashCache && dashCache.damaged) || []).forEach(function(d){
+    var key = dmgEquipKey_(d.armarioNome, d.itemNome);
+    if (!map[key]){
+      map[key] = {
+        key: key,
+        armarioNome: d.armarioNome || '—',
+        itemNome: d.itemNome || '—',
+        events: [],
+        abertas: 0,
+        reparadas: 0,
+        abatidas: 0,
+        ultimaTs: 0,
+        ultimoEstado: ''
+      };
+      out.push(map[key]);
+    }
+    var g = map[key];
+    g.events.push(d);
+    if (isDmgOpen_(d)) g.abertas++;
+    else if (d.estadoReparacao === 'reparado' || d.estadoReparacao === 'libertado') g.reparadas++;
+    else if (d.estadoReparacao === 'abatido') g.abatidas++;
+    var t = new Date(d.marcadoEm || d.timestamp).getTime() || 0;
+    if (t >= g.ultimaTs){ g.ultimaTs = t; g.ultimoEstado = d.estadoReparacao; }
+  });
+  out.forEach(function(g){
+    g.events.sort(function(a, b){
+      return (new Date(b.marcadoEm || b.timestamp).getTime() || 0) - (new Date(a.marcadoEm || a.timestamp).getTime() || 0);
+    });
+  });
+  out.sort(function(a, b){
+    if (b.abertas !== a.abertas) return b.abertas - a.abertas;
+    if (b.events.length !== a.events.length) return b.events.length - a.events.length;
+    return b.ultimaTs - a.ultimaTs;
+  });
+  return out;
+}
+function openDmgTimelineModal_(g){
+  if (!g) return;
+  var html = '<div class="dmg-timeline">' + g.events.map(function(ev){
+    var estado = DMG_LABELS[ev.estadoReparacao] || ev.estadoReparacao || '—';
+    var openCls = isDmgOpen_(ev) ? ' is-open' : (ev.estadoReparacao === 'abatido' ? ' is-retired' : ' is-done');
+    var causa = [ev.danoComo || '', ev.danoOcorrencia || ''].filter(Boolean).join(' · ');
+    return '<div class="dmg-tl-item' + openCls + '">' +
+      '<div class="dmg-tl-head"><strong>' + esc(estado) + '</strong><span>' + esc(fmtDateTime(ev.timestamp)) + '</span></div>' +
+      '<div class="dmg-tl-meta">' + esc(fmtQty(ev.quantidade) + ' ' + unitLabel(ev.unidade)) + ' · ' + esc(ev.nomeUser || '—') + (ev.danoFuncional ? ' · ' + esc(funcLabel(ev.danoFuncional)) : '') + '</div>' +
+      (causa ? '<div class="dmg-tl-desc">' + esc(causa) + '</div>' : '') +
+      (ev.nota ? '<div class="dmg-tl-note"><b>Nota:</b> ' + esc(ev.nota) + '</div>' : '') +
+    '</div>';
+  }).join('') + '</div>';
+
+  openRowModal_({
+    kicker: 'Histórico de manutenção',
+    title: g.itemNome,
+    subtitle: g.armarioNome + ' · ' + g.events.length + ' registo' + (g.events.length === 1 ? '' : 's'),
+    details: [
+      { label: 'Ocorrências', value: String(g.events.length) },
+      { label: 'Em aberto', value: String(g.abertas) },
+      { label: 'Reparadas / libertadas', value: String(g.reparadas) },
+      { label: 'Abatidas', value: String(g.abatidas) },
+      { label: 'Linha temporal', html: html, wide: true }
+    ],
+    actions: [
+      {
+        label: 'Abrir nos registos',
+        className: 'btn',
+        onClick: function(){
+          closeRowModal_();
+          document.getElementById('dmg-filter-estado').value = '';
+          var s = document.getElementById('dmg-search');
+          s.value = g.itemNome;
+          renderDamagedTab();
+          goTab_('dmg', 'registos');
+        }
+      }
+    ]
+  });
+}
+function renderDmgHistoryTab_(){
+  if (!dashCache) return;
+  var tbody = document.querySelector('#dmg-hist-table tbody');
+  var sumEl = document.getElementById('dmg-hist-summary');
+  if (!tbody || !sumEl) return;
+  tbody.innerHTML = '';
+  var all = dmgHistoryGroups_();
+  var f = (document.getElementById('dmg-hist-filter') || {}).value || '';
+  var q = fold((document.getElementById('dmg-hist-search') || {}).value || '').trim();
+  var repeat = all.filter(function(g){ return g.events.length >= 2; }).length;
+  sumEl.textContent = all.length + ' equipamento' + (all.length === 1 ? '' : 's') + ' · ' + repeat + ' reincidente' + (repeat === 1 ? '' : 's');
+  var rows = all.filter(function(g){
+    if (f === 'open' && g.abertas === 0) return false;
+    if (f === 'repeat' && g.events.length < 2) return false;
+    if (f === 'abatido' && g.abatidas === 0) return false;
+    if (q){
+      var hay = [g.armarioNome, g.itemNome].concat(g.events.map(function(e){ return (e.danoComo || '') + ' ' + (e.danoOcorrencia || '') + ' ' + (e.nota || ''); })).join(' ');
+      if (fold(hay).indexOf(q) === -1) return false;
+    }
+    return true;
+  });
+  if (!rows.length){
+    var tr0 = document.createElement('tr'), td0 = document.createElement('td');
+    td0.colSpan = 9; td0.className = 'muted';
+    td0.textContent = all.length ? 'Sem equipamentos para este filtro.' : 'Ainda não há registos de manutenção.';
+    tr0.appendChild(td0); tbody.appendChild(tr0); return;
+  }
+  rows.forEach(function(g){
+    var tr = document.createElement('tr');
+    tr.innerHTML = '<td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td>';
+    if (g.abertas > 0) tr.className = 'low';
+    tr.children[0].textContent = g.armarioNome;
+    tr.children[1].textContent = g.itemNome;
+    tr.children[2].textContent = String(g.events.length) + (g.events.length >= 2 ? ' (reincidente)' : '');
+    tr.children[3].textContent = String(g.abertas);
+    tr.children[4].textContent = String(g.reparadas);
+    tr.children[5].textContent = String(g.abatidas);
+    tr.children[6].textContent = g.ultimaTs ? fmtDateTime(g.ultimaTs) : '—';
+    tr.children[7].textContent = g.abertas > 0 ? 'Com pendências' : (DMG_LABELS[g.ultimoEstado] || '—');
+    var btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'act primary';
+    btn.textContent = 'Linha temporal';
+    btn.addEventListener('click', function(){ openDmgTimelineModal_(g); });
+    tableActionsCell_(tr, 8).appendChild(btn);
+    tbody.appendChild(tr);
+  });
+}
+['dmg-hist-filter', 'dmg-hist-search'].forEach(function(id){
+  var el = document.getElementById(id);
+  if (el) ligarFiltro_(el, renderDmgHistoryTab_);
 });
 
 /* ============================================================
@@ -4065,15 +4312,24 @@ function setCnt_(id, n){
 }
 function updateNavCounters_(){
   if (!dashCache) return;
-  setCnt_('cnt-stock', dashCache.stock.filter(isLowStock_).length);
-  setCnt_('cnt-fb', (dashCache.feedback || []).filter(function(f){ return f.estado === 'novo'; }).length);
-  setCnt_('cnt-dmg', (dashCache.damaged || []).filter(isDmgOpen_).length);
-  setCnt_('cnt-req', (dashCache.requests || []).filter(function(r){ return r.estado === 'pendente'; }).length);
+  var lowN = dashCache.stock.filter(isLowStock_).length;
+  var fbN = (dashCache.feedback || []).filter(function(f){ return f.estado === 'novo'; }).length;
+  var dmgN = (dashCache.damaged || []).filter(isDmgOpen_).length;
+  var reqN = (dashCache.requests || []).filter(function(r){ return r.estado === 'pendente'; }).length;
+  setCnt_('cnt-stock', lowN);
+  setCnt_('cnt-fb', fbN);
+  setCnt_('cnt-dmg', dmgN);
+  setCnt_('cnt-req', reqN);
+  setCnt_('cnt-more', fbN);
+  var sheet = document.getElementById('admin-more-sheet');
+  if (sheet && !sheet.classList.contains('hidden')) renderAdminMoreSheet_();
 }
 
+var _homeFilter = 'all';
 function renderHomeTab(){
   if (!dashCache) return;
   var low = dashCache.stock.filter(isLowStock_);
+  var neg = dashCache.stock.filter(function(i){ return saldoNeg_(i.saldo); });
   var out = dashCache.outstanding || [];
   var dmg = (dashCache.damaged || []).filter(isDmgOpen_);
   document.getElementById('home-low').textContent = low.length;
@@ -4090,27 +4346,160 @@ function renderHomeTab(){
   document.querySelector('[data-go="stock"][data-low]').classList.toggle('warn', low.length > 0);
   document.querySelector('[data-go="dmg"]').classList.toggle('warn', dmg.length > 0);
 
+  var groups = [
+    { key: 'late', label: 'Atrasos', sev: 'crit', items: late.map(function(o){
+      return {
+        title: o.itemNome + ' — ' + o.nomeUser,
+        meta: 'Prazo: ' + fmtPrazo_(o.prazo),
+        action: 'Ver devoluções',
+        go: function(){ goTab_('stock', 'devolver'); var el = document.getElementById('outstanding-card'); if (el && el.scrollIntoView) el.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
+      };
+    }) },
+    { key: 'req', label: 'Pedidos', sev: 'warn', items: preq.map(function(r){
+      return {
+        title: r.itemNome + ' — ' + r.nomeUser,
+        meta: r.dias + ' dia' + (r.dias === 1 ? '' : 's') + (r.quantidade ? ' · ' + fmtQty(r.quantidade) + ' ' + unitLabel(r.unidade) : ''),
+        action: 'Decidir',
+        go: function(){ goTab_('req'); }
+      };
+    }) },
+    { key: 'dmg', label: 'Avarias', sev: 'warn', items: dmg.map(function(d){
+      return {
+        title: d.itemNome + ' — ' + d.armarioNome,
+        meta: (DMG_LABELS[d.estadoReparacao] || '') + ' · ' + (d.nomeUser || '—'),
+        action: 'Tratar',
+        go: function(){
+          document.getElementById('dmg-filter-estado').value = 'pend';
+          var s = document.getElementById('dmg-search'); if (s) s.value = d.itemNome;
+          goTab_('dmg', 'registos');
+          renderDamagedTab();
+        }
+      };
+    }) },
+    { key: 'low', label: 'Stock baixo', sev: 'crit', items: neg.concat(low.filter(function(i){ return !saldoNeg_(i.saldo); })).map(function(i){
+      var isNeg = saldoNeg_(i.saldo);
+      return {
+        title: i.nome + ' — ' + i.armarioNome,
+        meta: (isNeg ? 'Saldo negativo: ' : 'Saldo atual: ') + fmtQty(i.saldo) + ' ' + unitLabel(i.unidade),
+        sev: isNeg ? 'crit' : 'warn',
+        action: 'Ver stock',
+        go: function(){
+          goTab_('stock', 'atual');
+          var chk = document.getElementById('stock-filter-low'); if (chk) chk.checked = true;
+          renderStockTab();
+        }
+      };
+    }) },
+    { key: 'out', label: 'Por devolver', sev: 'info', items: out.filter(function(o){ return !o.atraso; }).map(function(o){
+      return {
+        title: o.itemNome + ' — ' + o.nomeUser,
+        meta: fmtQty(o.qty) + ' ' + unitLabel(o.unidade) + (o.prazo ? ' · até ' + fmtPrazo_(o.prazo) : ''),
+        action: 'Abrir',
+        go: function(){ goTab_('stock', 'devolver'); var el = document.getElementById('outstanding-card'); if (el && el.scrollIntoView) el.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
+      };
+    }) }
+  ];
+
+  var totalCount = groups.reduce(function(acc, g){ return acc + g.items.length; }, 0);
+  if (_homeFilter !== 'all'){
+    var matchGrp = groups.filter(function(g){ return g.key === _homeFilter; })[0];
+    if (!matchGrp || !matchGrp.items.length) _homeFilter = 'all';
+  }
+
+  var filterBar = document.getElementById('home-filters');
+  if (filterBar){
+    filterBar.innerHTML = '';
+    var chips = [{ key: 'all', label: 'Tudo', count: totalCount }].concat(
+      groups.filter(function(g){ return g.items.length > 0; }).map(function(g){ return { key: g.key, label: g.label, count: g.items.length }; })
+    );
+    filterBar.classList.toggle('hidden', totalCount === 0);
+    chips.forEach(function(c){
+      var b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'home-filter-chip' + (_homeFilter === c.key ? ' active' : '');
+      b.setAttribute('role', 'tab');
+      b.setAttribute('aria-selected', _homeFilter === c.key ? 'true' : 'false');
+      b.innerHTML = esc(c.label) + ' <span class="home-chip-n">' + c.count + '</span>';
+      b.addEventListener('click', function(){ _homeFilter = c.key; renderHomeTab(); });
+      filterBar.appendChild(b);
+    });
+  }
+
   var wrap = document.getElementById('home-list');
   wrap.innerHTML = '';
-  function section(title, lines, more){
-    if (!lines.length) return;
-    var h = document.createElement('h3'); h.textContent = title; wrap.appendChild(h);
-    lines.slice(0, 5).forEach(function(l){
-      var r = document.createElement('div'); r.className = 'home-row';
-      var a = document.createElement('span'); a.textContent = l[0];
-      var b = document.createElement('em'); b.textContent = l[1];
-      r.appendChild(a); r.appendChild(b); wrap.appendChild(r);
+  groups.forEach(function(g){
+    if (!g.items.length) return;
+    if (_homeFilter !== 'all' && _homeFilter !== g.key) return;
+    var h = document.createElement('h3');
+    h.textContent = g.label + ' (' + g.items.length + ')';
+    wrap.appendChild(h);
+    var limit = _homeFilter === 'all' ? 5 : 50;
+    g.items.slice(0, limit).forEach(function(item){
+      var row = document.createElement('button');
+      row.type = 'button';
+      row.className = 'home-row is-interactive sev-' + (item.sev || g.sev);
+      var left = document.createElement('span');
+      left.className = 'home-row-main';
+      var t = document.createElement('strong'); t.textContent = item.title;
+      var m = document.createElement('small'); m.textContent = item.meta;
+      left.appendChild(t); left.appendChild(m);
+      var act = document.createElement('span');
+      act.className = 'home-row-act';
+      act.textContent = item.action + ' →';
+      row.appendChild(left); row.appendChild(act);
+      row.addEventListener('click', item.go);
+      wrap.appendChild(row);
     });
-    if (lines.length > 5){ var m = document.createElement('div'); m.className = 'muted'; m.textContent = '… e mais ' + (lines.length - 5) + '.'; wrap.appendChild(m); }
+    if (g.items.length > limit){
+      var moreBtn = document.createElement('button');
+      moreBtn.type = 'button';
+      moreBtn.className = 'home-more-link';
+      moreBtn.textContent = 'Ver mais ' + (g.items.length - limit) + ' em ' + g.label.toLowerCase();
+      moreBtn.addEventListener('click', function(){ _homeFilter = g.key; renderHomeTab(); });
+      wrap.appendChild(moreBtn);
+    }
+  });
+  if (!wrap.children.length){
+    var ok = document.createElement('p');
+    ok.className = 'home-empty muted';
+    ok.textContent = 'Tudo em ordem. Nada pendente para hoje.';
+    wrap.appendChild(ok);
   }
-  section('Material em atraso', late.map(function(o){ return [o.itemNome + ' — ' + o.nomeUser, 'desde ' + fmtPrazo_(o.prazo)]; }));
-  section('Pedidos de requisição por decidir', preq.map(function(r){ return [r.itemNome + ' — ' + r.nomeUser, r.dias + ' dias']; }));
-  section('Saldos negativos', dashCache.stock.filter(function(i){ return saldoNeg_(i.saldo); }).map(function(i){ return [i.nome + ' — ' + i.armarioNome, fmtQty(i.saldo) + ' ' + unitLabel(i.unidade)]; }));
-  section('Stock baixo', low.map(function(i){ return [i.nome + ' — ' + i.armarioNome, fmtQty(i.saldo) + ' ' + unitLabel(i.unidade)]; }));
-  section('Equipamento danificado por tratar', dmg.map(function(d){ return [d.itemNome + ' — ' + d.nomeUser, DMG_LABELS[d.estadoReparacao] || '']; }));
-  section('Material por devolver', out.map(function(o){ return [o.itemNome + ' — ' + o.nomeUser, fmtQty(o.qty) + ' ' + unitLabel(o.unidade)]; }));
-  if (!wrap.children.length){ var ok = document.createElement('p'); ok.className = 'muted'; ok.textContent = 'Tudo em ordem. Nada precisa de atenção.'; wrap.appendChild(ok); }
+
+  /* Reservas ativas hoje */
+  var rsvCard = document.getElementById('home-rsv-card');
+  var rsvList = document.getElementById('home-rsv-list');
+  if (rsvCard && rsvList){
+    var todayStart = new Date(); todayStart.setHours(0, 0, 0, 0);
+    var todayEnd = new Date(); todayEnd.setHours(23, 59, 59, 999);
+    var todayRsv = (dashCache.reservas || []).filter(function(r){
+      if (r.estado !== 'ativa') return false;
+      var ini = new Date(r.inicio).getTime(), fim = new Date(r.fim).getTime();
+      return fim >= todayStart.getTime() && ini <= todayEnd.getTime();
+    });
+    rsvCard.classList.toggle('hidden', !todayRsv.length);
+    rsvList.innerHTML = '';
+    todayRsv.slice(0, 5).forEach(function(r){
+      var row = document.createElement('button');
+      row.type = 'button';
+      row.className = 'home-row is-interactive sev-info';
+      var left = document.createElement('span'); left.className = 'home-row-main';
+      var t = document.createElement('strong'); t.textContent = r.itemNome + ' — ' + r.nomeUser;
+      var m = document.createElement('small'); m.textContent = fmtDateTime(r.inicio) + ' → ' + fmtDateTime(r.fim) + (r.motivo ? ' · ' + r.motivo : '');
+      left.appendChild(t); left.appendChild(m);
+      var act = document.createElement('span'); act.className = 'home-row-act'; act.textContent = 'Ver →';
+      row.appendChild(left); row.appendChild(act);
+      row.addEventListener('click', function(){ goTab_('rsv'); });
+      rsvList.appendChild(row);
+    });
+  }
 }
+(function(){
+  var syncBtn = document.getElementById('home-sync-btn');
+  if (syncBtn) syncBtn.addEventListener('click', function(){ refreshDashboard(false); });
+  var rsvGo = document.getElementById('home-rsv-go');
+  if (rsvGo) rsvGo.addEventListener('click', function(){ goTab_('rsv'); });
+})();
 document.querySelectorAll('.home-tile').forEach(function(t){
   t.addEventListener('click', function(){
     var sub = t.dataset.sub || '';
@@ -4137,6 +4526,7 @@ var GOTO_PAGES = [
   ['stock', 'Stock atual · Por devolver', 'devolver'],
   ['req', 'Pedidos'],
   ['dmg', 'Danificados'],
+  ['dmg', 'Danificados · Histórico por equipamento', 'historico'],
   ['fb', 'Feedback'],
   ['rsv', 'Reservas'],
   ['hist', 'Histórico'],
@@ -4183,7 +4573,7 @@ function gotoCandidates_(q){
 function gotoPick_(c){
   goTab_(c.tab, c.sub);
   if (c.search) invIr_({ q: c.search });
-  if (c.dmg){ document.getElementById('dmg-filter-estado').value = ''; var d = document.getElementById('dmg-search'); d.value = c.dmg; d.dispatchEvent(new Event('input')); }
+  if (c.dmg){ goTab_('dmg', 'registos'); document.getElementById('dmg-filter-estado').value = ''; var d = document.getElementById('dmg-search'); d.value = c.dmg; d.dispatchEvent(new Event('input')); }
   var inp = document.getElementById('goto-input'); inp.value = ''; document.getElementById('goto-results').classList.add('hidden'); inp.blur();
 }
 function renderGoto_(){
@@ -7698,5 +8088,326 @@ function cmErroTexto_(codigo){
   };
   return m[codigo] || 'Não foi possível concluir a operação.';
 }
+
+/* ============================================================
+   GAVETA DE NAVEGAÇÃO MÓVEL ("MAIS") — ADMINISTRAÇÃO
+   Mantém 4 separadores principais fixos em baixo e agrupa os
+   restantes numa folha deslizante fácil de tocar.
+   ============================================================ */
+function renderAdminMoreSheet_(){
+  var body = document.getElementById('admin-more-body');
+  var nav = document.querySelector('#scr-admin-dash .sidenav .nav');
+  if (!body || !nav) return;
+  body.innerHTML = '';
+  var curGroup = null, curGrid = null;
+  Array.prototype.forEach.call(nav.children, function(el){
+    if (el.classList.contains('nav-group')){
+      curGroup = document.createElement('div');
+      curGroup.className = 'mob-sheet-group';
+      var h = document.createElement('h4');
+      h.textContent = el.textContent;
+      curGroup.appendChild(h);
+      curGrid = document.createElement('div');
+      curGrid.className = 'mob-sheet-grid';
+      curGroup.appendChild(curGrid);
+      body.appendChild(curGroup);
+    } else if (el.classList.contains('tab-btn') && curGrid){
+      var b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'mob-sheet-item' + (el.classList.contains('active') ? ' active' : '');
+      var ic = el.querySelector('svg');
+      if (ic) b.appendChild(ic.cloneNode(true));
+      var sp = document.createElement('span');
+      sp.textContent = el.getAttribute('data-label') || el.textContent.trim();
+      b.appendChild(sp);
+      var cnt = el.querySelector('.cnt');
+      if (cnt && !cnt.classList.contains('hidden') && cnt.textContent){
+        var em = document.createElement('em');
+        em.className = 'cnt';
+        em.textContent = cnt.textContent;
+        b.appendChild(em);
+      }
+      b.addEventListener('click', function(){
+        closeAdminMoreSheet_();
+        el.click();
+      });
+      curGrid.appendChild(b);
+    }
+  });
+  var actions = document.createElement('div');
+  actions.className = 'mob-sheet-actions';
+
+  var refBtn = document.createElement('button');
+  refBtn.type = 'button';
+  refBtn.className = 'btn secondary';
+  refBtn.textContent = 'Atualizar dados';
+  refBtn.addEventListener('click', function(){ closeAdminMoreSheet_(); refreshDashboard(false); });
+  actions.appendChild(refBtn);
+
+  var themeBtn = document.createElement('button');
+  themeBtn.type = 'button';
+  themeBtn.className = 'btn secondary';
+  themeBtn.textContent = currentTheme() === 'dark' ? 'Mudar para modo claro' : 'Mudar para modo escuro';
+  themeBtn.addEventListener('click', function(){
+    applyTheme(currentTheme() === 'light' ? 'dark' : 'light');
+    renderAdminMoreSheet_();
+  });
+  actions.appendChild(themeBtn);
+
+  var homeLink = document.createElement('a');
+  homeLink.href = './';
+  homeLink.className = 'btn secondary';
+  homeLink.textContent = 'Abrir página inicial';
+  actions.appendChild(homeLink);
+
+  body.appendChild(actions);
+}
+function openAdminMoreSheet_(){
+  var sheet = document.getElementById('admin-more-sheet');
+  var btn = document.getElementById('nav-more-btn');
+  if (!sheet) return;
+  renderAdminMoreSheet_();
+  sheet.classList.remove('hidden');
+  if (btn) btn.setAttribute('aria-expanded', 'true');
+  document.body.classList.add('em-modal-open');
+}
+function closeAdminMoreSheet_(){
+  var sheet = document.getElementById('admin-more-sheet');
+  var btn = document.getElementById('nav-more-btn');
+  if (!sheet || sheet.classList.contains('hidden')) return;
+  sheet.classList.add('hidden');
+  if (btn) btn.setAttribute('aria-expanded', 'false');
+  document.body.classList.remove('em-modal-open');
+}
+(function initAdminMoreSheet_(){
+  var moreBtn = document.getElementById('nav-more-btn');
+  var closeBtn = document.getElementById('admin-more-close');
+  var sheet = document.getElementById('admin-more-sheet');
+  if (moreBtn) moreBtn.addEventListener('click', openAdminMoreSheet_);
+  if (closeBtn) closeBtn.addEventListener('click', closeAdminMoreSheet_);
+  if (sheet) sheet.addEventListener('click', function(e){ if (e.target && e.target.getAttribute('data-close-sheet')) closeAdminMoreSheet_(); });
+  document.addEventListener('keydown', function(e){ if (e.key === 'Escape') closeAdminMoreSheet_(); });
+})();
+
+/* ============================================================
+   LEITOR DE CÓDIGOS QR PELA CÂMARA (PÁGINA INICIAL PÚBLICA)
+   Usa BarcodeDetector nativo quando disponível e jsQR local
+   como alternativa universal (iOS Safari, Firefox, desktop).
+   ============================================================ */
+var QR_SCAN = { stream: null, raf: 0, detector: null, active: false, torchOn: false, jsqrLoading: null };
+
+function loadJsQr_(){
+  if (typeof window.jsQR === 'function') return Promise.resolve(window.jsQR);
+  if (QR_SCAN.jsqrLoading) return QR_SCAN.jsqrLoading;
+  QR_SCAN.jsqrLoading = new Promise(function(resolve, reject){
+    var s = document.createElement('script');
+    s.src = '/vendor/jsqr.js';
+    s.async = true;
+    s.onload = function(){
+      if (typeof window.jsQR === 'function') resolve(window.jsQR);
+      else reject(new Error('jsqr_indisponivel'));
+    };
+    s.onerror = function(){ QR_SCAN.jsqrLoading = null; reject(new Error('jsqr_erro')); };
+    document.head.appendChild(s);
+  });
+  return QR_SCAN.jsqrLoading;
+}
+
+function parseSafeQrRoute_(raw){
+  var txt = String(raw || '').trim();
+  if (!txt) return null;
+  var search = '';
+  try{
+    if (txt.charAt(0) === '?'){
+      search = txt;
+    } else if (/^https?:/i.test(txt)){
+      var u = new URL(txt);
+      if (u.origin !== window.location.origin) return null;
+      search = u.search;
+    } else {
+      return null;
+    }
+    var p = new URLSearchParams(search);
+    var out = new URLSearchParams();
+    if (p.get('cab')) out.set('cab', p.get('cab'));
+    else if (p.get('pc')) out.set('pc', p.get('pc'));
+    else if (p.get('sala')) out.set('sala', p.get('sala'));
+    else if (p.get('prof') === '1') out.set('prof', '1');
+    else return null;
+    return './?' + out.toString();
+  } catch (e){ return null; }
+}
+
+function setQrStatus_(msg, isErr){
+  var el = document.getElementById('qr-scan-status');
+  if (!el) return;
+  el.textContent = msg;
+  el.classList.toggle('is-err', !!isErr);
+}
+
+function stopQrStream_(){
+  QR_SCAN.active = false;
+  if (QR_SCAN.raf){ cancelAnimationFrame(QR_SCAN.raf); QR_SCAN.raf = 0; }
+  if (QR_SCAN.stream){
+    try{ QR_SCAN.stream.getTracks().forEach(function(t){ t.stop(); }); } catch (e){}
+    QR_SCAN.stream = null;
+  }
+  QR_SCAN.torchOn = false;
+  var tb = document.getElementById('qr-torch-btn');
+  if (tb){ tb.classList.add('hidden'); tb.textContent = 'Lanterna'; }
+  var v = document.getElementById('qr-video');
+  if (v) v.srcObject = null;
+}
+
+function handleDecodedQr_(raw){
+  var target = parseSafeQrRoute_(raw);
+  if (!target){
+    setQrStatus_('Este código QR não pertence ao Inventário CTE. Tenta o QR da valência, do computador ou da mesa.', true);
+    return false;
+  }
+  stopQrStream_();
+  setQrStatus_('Código reconhecido. A abrir…', false);
+  window.location.href = target;
+  return true;
+}
+
+function scanQrTick_(){
+  if (!QR_SCAN.active) return;
+  var v = document.getElementById('qr-video');
+  var c = document.getElementById('qr-canvas');
+  if (!v || !c || v.readyState < 2){
+    QR_SCAN.raf = requestAnimationFrame(scanQrTick_);
+    return;
+  }
+  if (QR_SCAN.detector){
+    QR_SCAN.detector.detect(v).then(function(codes){
+      if (!QR_SCAN.active) return;
+      if (codes && codes.length && codes[0].rawValue && handleDecodedQr_(codes[0].rawValue)) return;
+      QR_SCAN.raf = requestAnimationFrame(scanQrTick_);
+    }).catch(function(){
+      if (QR_SCAN.active) QR_SCAN.raf = requestAnimationFrame(scanQrTick_);
+    });
+    return;
+  }
+  if (typeof window.jsQR === 'function'){
+    var w = Math.min(v.videoWidth || 640, 640);
+    var h = Math.round((v.videoHeight || 480) * (w / (v.videoWidth || 640)));
+    c.width = w; c.height = h;
+    var ctx = c.getContext('2d', { willReadFrequently: true });
+    ctx.drawImage(v, 0, 0, w, h);
+    var img = ctx.getImageData(0, 0, w, h);
+    var res = window.jsQR(img.data, w, h, { inversionAttempts: 'dontInvert' });
+    if (res && res.data && handleDecodedQr_(res.data)) return;
+  }
+  QR_SCAN.raf = requestAnimationFrame(scanQrTick_);
+}
+
+function openQrScanner_(){
+  var modal = document.getElementById('qr-scan-modal');
+  if (!modal) return;
+  modal.classList.remove('hidden');
+  document.body.classList.add('em-modal-open');
+  QR_SCAN.active = true;
+  setQrStatus_('A pedir permissão para a câmara…', false);
+
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia){
+    setQrStatus_('Este navegador não permite aceder à câmara aqui. Usa o botão "Escolher imagem com QR".', true);
+    return;
+  }
+
+  var initDecoder = ('BarcodeDetector' in window)
+    ? (function(){ try{ QR_SCAN.detector = new window.BarcodeDetector({ formats: ['qr_code'] }); return Promise.resolve(); } catch (e){ QR_SCAN.detector = null; return loadJsQr_(); } })()
+    : loadJsQr_();
+
+  initDecoder.then(function(){
+    return navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' } }, audio: false });
+  }).then(function(stream){
+    if (!QR_SCAN.active){ stream.getTracks().forEach(function(t){ t.stop(); }); return; }
+    QR_SCAN.stream = stream;
+    var v = document.getElementById('qr-video');
+    v.srcObject = stream;
+    var track = stream.getVideoTracks && stream.getVideoTracks()[0];
+    var tb = document.getElementById('qr-torch-btn');
+    if (tb && track && track.getCapabilities){
+      try{
+        var caps = track.getCapabilities();
+        if (caps && caps.torch) tb.classList.remove('hidden');
+      } catch (e){}
+    }
+    setQrStatus_('Aponta a câmara para o código QR…', false);
+    QR_SCAN.raf = requestAnimationFrame(scanQrTick_);
+  }).catch(function(err){
+    var msg = (err && err.name === 'NotAllowedError')
+      ? 'Permissão da câmara recusada. Podes ativar nas definições do navegador ou escolher uma imagem com o QR.'
+      : 'Não foi possível iniciar a câmara. Tenta escolher uma imagem com o código QR.';
+    setQrStatus_(msg, true);
+  });
+}
+
+function closeQrScanner_(){
+  stopQrStream_();
+  var modal = document.getElementById('qr-scan-modal');
+  if (!modal || modal.classList.contains('hidden')) return;
+  modal.classList.add('hidden');
+  document.body.classList.remove('em-modal-open');
+}
+
+(function initQrScannerUi_(){
+  var openBtn = document.getElementById('lp-scan-btn');
+  var closeBtn = document.getElementById('qr-scan-close');
+  var cancelBtn = document.getElementById('qr-scan-cancel');
+  var modal = document.getElementById('qr-scan-modal');
+  var torchBtn = document.getElementById('qr-torch-btn');
+  var fileInp = document.getElementById('qr-file-input');
+
+  if (openBtn) openBtn.addEventListener('click', openQrScanner_);
+  if (closeBtn) closeBtn.addEventListener('click', closeQrScanner_);
+  if (cancelBtn) cancelBtn.addEventListener('click', closeQrScanner_);
+  if (modal) modal.addEventListener('click', function(e){ if (e.target === modal) closeQrScanner_(); });
+  document.addEventListener('keydown', function(e){ if (e.key === 'Escape') closeQrScanner_(); });
+  document.addEventListener('visibilitychange', function(){ if (document.hidden && QR_SCAN.active) closeQrScanner_(); });
+
+  if (torchBtn){
+    torchBtn.addEventListener('click', function(){
+      var track = QR_SCAN.stream && QR_SCAN.stream.getVideoTracks && QR_SCAN.stream.getVideoTracks()[0];
+      if (!track || !track.applyConstraints) return;
+      QR_SCAN.torchOn = !QR_SCAN.torchOn;
+      track.applyConstraints({ advanced: [{ torch: QR_SCAN.torchOn }] }).then(function(){
+        torchBtn.textContent = QR_SCAN.torchOn ? 'Desligar lanterna' : 'Lanterna';
+      }).catch(function(){ QR_SCAN.torchOn = !QR_SCAN.torchOn; });
+    });
+  }
+
+  if (fileInp){
+    fileInp.addEventListener('change', function(){
+      var f = fileInp.files && fileInp.files[0];
+      fileInp.value = '';
+      if (!f) return;
+      setQrStatus_('A analisar imagem…', false);
+      loadJsQr_().then(function(jsQR){
+        var url = URL.createObjectURL(f);
+        var im = new Image();
+        im.onload = function(){
+          URL.revokeObjectURL(url);
+          var max = 1024, scale = Math.min(1, max / Math.max(im.width, im.height));
+          var w = Math.max(1, Math.round(im.width * scale)), h = Math.max(1, Math.round(im.height * scale));
+          var c = document.getElementById('qr-canvas');
+          c.width = w; c.height = h;
+          var ctx = c.getContext('2d', { willReadFrequently: true });
+          ctx.drawImage(im, 0, 0, w, h);
+          var data = ctx.getImageData(0, 0, w, h);
+          var res = jsQR(data.data, w, h);
+          if (!res || !res.data){
+            setQrStatus_('Não foi possível detetar um código QR nessa imagem.', true);
+            return;
+          }
+          handleDecodedQr_(res.data);
+        };
+        im.onerror = function(){ URL.revokeObjectURL(url); setQrStatus_('Não foi possível ler a imagem escolhida.', true); };
+        im.src = url;
+      }).catch(function(){ setQrStatus_('Erro ao carregar o leitor de QR.', true); });
+    });
+  }
+})();
 
 })();
