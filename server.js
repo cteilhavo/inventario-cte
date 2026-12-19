@@ -22,6 +22,14 @@ app.use((req, res, next) => {
   next();
 });
 
+app.get('/admin', (req, res) => {
+  res.redirect(302, '/?admin=1');
+});
+
+app.get('/prof', (req, res) => {
+  res.redirect(302, '/?prof=1');
+});
+
 app.use(
   express.static(ROOT_DIR, {
     dotfiles: 'ignore',

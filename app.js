@@ -7206,8 +7206,13 @@ if (window.__IS_ADMIN__){
   pcBoot_();
 } else if (window.__SALA_ID__){
   salaBoot_();
-} else {
+} else if (window.__CABINET_ID__){
   bootKiosk();
+} else {
+  var _lr = document.getElementById('landing-root');
+  var _kr = document.getElementById('kiosk-root');
+  if (_kr) _kr.classList.add('hidden');
+  if (_lr) _lr.classList.remove('hidden');
 }
 if (!window.__IS_ADMIN__ && !window.__IS_PROF__) iniciarAquecimento_();
 

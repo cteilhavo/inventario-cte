@@ -35,7 +35,7 @@
   });
 })();
 </script>
-<meta name="theme-color" content="#1B2236">
+<meta name="theme-color" content="#1D4ED8">
 <link rel="apple-touch-icon" href="icon-192.png">
 <link rel="icon" href="favicon.ico" sizes="any">
 <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
@@ -44,7 +44,7 @@
 <link rel="preconnect" href="https://script.googleusercontent.com" crossorigin>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <style>
   :root{
     --bg:#F4F4F1; --surface:#FFFFFF; --surface-2:#F0F0EC; --surface-hover:#E8E8E2;
@@ -687,11 +687,168 @@
 <button class="theme-toggle" id="theme-toggle" type="button" title="Alternar tema claro / escuro" aria-label="Alternar tema claro / escuro"></button>
 
 <!-- ============================================================= -->
+<!-- =======================  PÁGINA INICIAL  ===================== -->
+<!-- ============================================================= -->
+<div id="landing-root" class="lp hidden">
+  <header class="lp-nav">
+    <div class="lp-nav-inner">
+      <a class="lp-brand" href="./">
+        <img src="logo-cte.svg" width="28" height="28" alt="">
+        <span>Inventário CTE</span>
+      </a>
+      <nav class="lp-links" aria-label="Navegação principal">
+        <a href="#como-funciona">Como funciona</a>
+        <a href="#areas">Áreas de gestão</a>
+        <a href="#sobre">Sobre o projeto</a>
+        <a href="privacidade.html">Privacidade</a>
+      </nav>
+      <a class="lp-cta" href="./?prof=1">Área do professor</a>
+    </div>
+  </header>
+
+  <main class="lp-main">
+    <section class="lp-hero">
+      <div class="lp-hero-copy">
+        <p class="lp-kicker">Centro Tecnológico Especializado · AgEÍlhavo</p>
+        <h1>Gestão de material, salas e equipamentos num só lugar.</h1>
+        <p class="lp-lead">Sistema interno da Escola Secundária Dr. João Carlos Celestino Gomes para requisitar e devolver material, reservar equipamento e registar a utilização das salas tecnológicas através de código QR e PIN pessoal.</p>
+        <div class="lp-actions">
+          <a class="btn lp-btn-primary" href="./?prof=1">Entrar na área do professor</a>
+          <a class="btn secondary lp-btn-secondary" href="#como-funciona">Como funciona</a>
+        </div>
+        <p class="lp-note">Alunos: digitalizem o código QR colado na valência ou no computador para registar movimentos e sessões.</p>
+      </div>
+      <div class="lp-hero-media">
+        <img src="/src/assets/images/cte_workshop_lab_1797694912824.jpg" alt="Bancada do laboratório tecnológico do CTE com impressora 3D e componentes eletrónicos" referrerpolicy="no-referrer">
+      </div>
+    </section>
+
+    <section class="lp-section" id="como-funciona">
+      <div class="lp-section-head">
+        <h2>Como funciona</h2>
+        <p>Um fluxo direto, pensado para ser usado no telemóvel ou tablet junto de cada armário, laboratório ou posto de trabalho.</p>
+      </div>
+      <div class="lp-steps">
+        <article class="lp-step">
+          <span class="lp-step-num">01</span>
+          <h3>Digitalizar o código QR</h3>
+          <p>Cada valência, computador e mesa do professor tem um código QR único que abre diretamente o ecrã correto.</p>
+        </article>
+        <article class="lp-step">
+          <span class="lp-step-num">02</span>
+          <h3>Identificar com PIN</h3>
+          <p>Alunos e professores entram com o PIN pessoal atribuído pela coordenação do CTE, sem passwords complexas.</p>
+        </article>
+        <article class="lp-step">
+          <span class="lp-step-num">03</span>
+          <h3>Registar e devolver</h3>
+          <p>Requisições, consumos e sessões ficam registados de imediato, com prazos claros e reporte rápido de avarias.</p>
+        </article>
+      </div>
+    </section>
+
+    <section class="lp-section" id="areas">
+      <div class="lp-section-head">
+        <h2>O que o sistema gere</h2>
+        <p>Criado para apoiar o trabalho diário nas oficinas, laboratórios de robótica, eletrónica, impressão 3D e salas de informática.</p>
+      </div>
+      <div class="lp-features">
+        <article class="lp-feature">
+          <span class="lp-feat-ic" aria-hidden="true"><svg class="ic" viewBox="0 0 24 24"><path d="M21 8l-9-5-9 5 9 5 9-5z"/><path d="M3 8v8l9 5 9-5V8"/><path d="M12 13v8"/></svg></span>
+          <div>
+            <h3>Inventário e consumíveis</h3>
+            <p>Controlo de saldos por valência, registo de consumos de material e identificação rápida de existências baixas.</p>
+          </div>
+        </article>
+        <article class="lp-feature">
+          <span class="lp-feat-ic" aria-hidden="true"><svg class="ic" viewBox="0 0 24 24"><path d="M9 14L4 9l5-5"/><path d="M4 9h10a6 6 0 010 12h-3"/></svg></span>
+          <div>
+            <h3>Requisições e devoluções</h3>
+            <p>Levantamento de equipamento até ao fim do dia escolar, pedidos para prazos mais longos e devolução registada no local.</p>
+          </div>
+        </article>
+        <article class="lp-feature">
+          <span class="lp-feat-ic" aria-hidden="true"><svg class="ic" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M8 3v4M16 3v4M3 10h18"/></svg></span>
+          <div>
+            <h3>Reservas de docentes</h3>
+            <p>Agendamento antecipado de equipamento para aulas, projetos ou clubes, evitando sobreposições entre turmas.</p>
+          </div>
+        </article>
+        <article class="lp-feature">
+          <span class="lp-feat-ic" aria-hidden="true"><svg class="ic" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8"/><path d="M12 16v4"/></svg></span>
+          <div>
+            <h3>Salas e computadores</h3>
+            <p>Registo de utilização dos postos de trabalho, acompanhamento de sessões em curso e gestão de aberturas de sala.</p>
+          </div>
+        </article>
+      </div>
+    </section>
+
+    <section class="lp-section lp-about" id="sobre">
+      <div class="lp-about-grid">
+        <div>
+          <h2>Sobre o projeto</h2>
+          <p>O <strong>Inventário CTE</strong> foi desenvolvido para modernizar a gestão dos recursos tecnológicos da <strong>Escola Secundária Dr. João Carlos Celestino Gomes</strong>, em Ílhavo (Rua da Escola Secundária, 3830-135).</p>
+          <p>O serviço é interno e gratuito para a comunidade escolar autorizada. Substitui registos em papel por um sistema claro, acessível a partir de qualquer telemóvel ou computador, focado na conservação e transparência de utilização do equipamento.</p>
+        </div>
+        <aside class="lp-about-panel">
+          <div class="lp-info-item">
+            <b>Acesso com PIN pessoal</b>
+            <p>Atribuído a alunos e professores pela coordenação do CTE. Não requer criação de conta externa.</p>
+          </div>
+          <div class="lp-info-item">
+            <b>Privacidade e transparência</b>
+            <p>Sem cookies de seguimento nem publicidade. Usa apenas armazenamento técnico local e ligação cifrada (HTTPS).</p>
+          </div>
+          <div class="lp-info-links">
+            <a href="privacidade.html">Política de privacidade e cookies</a>
+            <a href="termos.html">Condições de utilização</a>
+          </div>
+        </aside>
+      </div>
+    </section>
+  </main>
+
+  <footer class="lp-footer">
+    <div class="lp-footer-inner">
+      <span>Inventário CTE · Centro Tecnológico Especializado · AgEÍlhavo</span>
+      <nav aria-label="Ligações de rodapé">
+        <a href="privacidade.html">Privacidade</a>
+        <a href="termos.html">Condições</a>
+        <a href="./?prof=1">Área do professor</a>
+      </nav>
+    </div>
+  </footer>
+</div>
+
+<!-- ============================================================= -->
 <!-- ==========================  QUIOSQUE  ======================== -->
 <!-- ============================================================= -->
-<div id="kiosk-root" class="stage">
+<div id="kiosk-root" class="stage hidden">
+  <div class="entry-shell">
+    <aside class="entry-visual" aria-label="Centro Tecnológico Especializado">
+      <img class="entry-photo" src="/src/assets/images/cte_workshop_lab_1797694912824.jpg" alt="Bancada do laboratório tecnológico do CTE com impressora 3D e componentes eletrónicos" referrerpolicy="no-referrer">
+      <div class="entry-scrim" aria-hidden="true"></div>
+      <div class="entry-visual-inner">
+        <a class="entry-visual-brand" href="./">
+          <img src="logo-cte.svg" width="32" height="32" alt="">
+          <span>Inventário CTE</span>
+        </a>
+        <div class="entry-visual-copy">
+          <h2>Material, salas e reservas num só lugar.</h2>
+          <p>Centro Tecnológico Especializado · Escola Secundária Dr. João Carlos Celestino Gomes · Ílhavo</p>
+        </div>
+      </div>
+    </aside>
 
-  <div id="scr-loading" class="card center">
+    <div class="entry-main">
+      <div class="entry-inner">
+        <header class="entry-brand" aria-label="Inventário CTE">
+          <img src="logo-cte.svg" width="28" height="28" alt="Emblema do Centro Tecnológico Especializado">
+          <span>Inventário CTE</span>
+        </header>
+
+        <div id="scr-loading" class="card center">
     <div class="spinner"></div>
     <p class="muted">A carregar…</p>
   </div>
@@ -852,7 +1009,11 @@
     <button class="btn block" id="done-continue" type="button">Fazer outro movimento</button>
   </div>
 
-<footer>CTE - Centro Tecnológico Especializado · AgEÍlhavo · <a href="privacidade.html" style="color:inherit">Privacidade e cookies</a> · <a href="termos.html" style="color:inherit">Condições</a></footer></div>
+        <footer>CTE · AgEÍlhavo · <a href="privacidade.html">Privacidade</a> · <a href="termos.html">Condições</a></footer>
+      </div>
+    </div>
+  </div>
+</div>
 
 <div id="global-loading" class="global-loading hidden" aria-hidden="true">
   <div class="global-loading-spinner"></div>
@@ -863,19 +1024,42 @@
 <!-- ============================================================= -->
 <div id="prof-root" class="stage hidden">
 
-  <div id="scr-prof-login" class="card">
-    <span class="tag">área do professor</span>
-    <h1 class="small">Entrar com o teu PIN</h1>
-    <p class="muted">Usa o mesmo PIN pessoal do quiosque. Esta área é só para professores.</p>
-    <label for="prof-pin">PIN</label>
-    <input type="password" id="prof-pin" inputmode="numeric" pattern="[0-9]*" autocomplete="off" maxlength="8" aria-label="PIN pessoal" aria-describedby="prof-login-error">
-    <button class="btn block" id="prof-login-submit" type="button">Entrar</button>
-    <div class="error center" id="prof-login-error" role="alert"></div>
+  <div class="entry-shell auth-shell">
+    <aside class="entry-visual" aria-label="Centro Tecnológico Especializado">
+      <img class="entry-photo" src="/src/assets/images/cte_workshop_lab_1797694912824.jpg" alt="Bancada do laboratório tecnológico do CTE com impressora 3D e componentes eletrónicos" referrerpolicy="no-referrer">
+      <div class="entry-scrim" aria-hidden="true"></div>
+      <div class="entry-visual-inner">
+        <a class="entry-visual-brand" href="./">
+          <img src="logo-cte.svg" width="32" height="32" alt="">
+          <span>Inventário CTE</span>
+        </a>
+        <div class="entry-visual-copy">
+          <h2>Reserva equipamento e acompanha o teu material.</h2>
+          <p>Área dedicada aos docentes do Centro Tecnológico Especializado · AgEÍlhavo</p>
+        </div>
+      </div>
+    </aside>
+
+    <div class="entry-main">
+      <div class="entry-inner">
+        <div id="scr-prof-login" class="card">
+          <div class="auth-mark"><img src="logo-cte.svg" width="26" height="26" alt="" aria-hidden="true"><span>Inventário CTE</span></div>
+          <span class="tag">Área do professor</span>
+          <h1 class="small">Entrar com o teu PIN</h1>
+          <p class="muted">Usa o mesmo PIN pessoal do quiosque. Esta área é só para professores.</p>
+          <label for="prof-pin">PIN</label>
+          <input type="password" id="prof-pin" inputmode="numeric" pattern="[0-9]*" autocomplete="off" maxlength="8" aria-label="PIN pessoal" aria-describedby="prof-login-error">
+          <button class="btn block" id="prof-login-submit" type="button">Entrar</button>
+          <div class="error center" id="prof-login-error" role="alert"></div>
+        </div>
+        <footer>CTE · AgEÍlhavo · <a href="privacidade.html">Privacidade</a> · <a href="termos.html">Condições</a></footer>
+      </div>
+    </div>
   </div>
 
   <div id="scr-prof-dash" class="hidden shell">
     <aside class="sidenav">
-      <div class="nav-top"><span class="brand"><img class="brand-mark" src="icon-64.png" width="22" height="22" alt="" aria-hidden="true"><span>Inventário CTE</span></span></div>
+      <div class="nav-top"><span class="brand"><img class="brand-mark" src="logo-cte.svg" width="24" height="24" alt="" aria-hidden="true"><span>Inventário CTE</span></span></div>
       <nav class="nav" aria-label="Área do professor">
         <div class="nav-group">Professor</div>
         <button class="tab-btn active" data-tab="home" data-label="Início" title="Início" aria-label="Início"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l9-8 9 8"/><path d="M5 10v10h14V10"/></svg><span class="lbl">Início</span></button>
@@ -886,6 +1070,7 @@
         <button class="tab-btn" data-tab="fb" data-label="Feedback" title="Feedback" aria-label="Feedback"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12a8 8 0 01-11.5 7.2L4 20l1.1-4.3A8 8 0 1121 12z"/></svg><span class="lbl">Feedback</span></button>
       </nav>
       <div class="nav-foot">
+        <a class="nav-btn" href="./" title="Abrir quiosque" aria-label="Quiosque"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M8 10h8M8 14h5"/></svg><span class="lbl">Quiosque</span></a>
         <button class="nav-btn" id="prof-logout" type="button" title="Terminar sessão" aria-label="Terminar sessão"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 21H5a2 2 0 01-2-2V5a2 2 0 012-2h4"/><path d="M16 17l5-5-5-5"/><path d="M21 12H9"/></svg><span class="lbl">Sair</span></button>
         <div id="prof-theme-slot"></div>
       </div>
@@ -896,11 +1081,11 @@
       <div class="submenu hidden" id="prof-submenu" role="tablist" aria-label="Submenus da página"></div>
 
       <div class="panel active" id="ptab-home">
-        <div class="home-grid">
-          <button class="home-tile" type="button" data-pgo="mine" data-psub="material"><span class="n" id="phome-late">0</span><b>Em atraso</b><small>material fora do prazo</small></button>
-          <button class="home-tile" type="button" data-pgo="mine" data-psub="material"><span class="n" id="phome-today">0</span><b>Termina hoje</b><small>devoluções para hoje</small></button>
-          <button class="home-tile" type="button" data-pgo="res" data-psub="minhas"><span class="n" id="phome-res">0</span><b>Reservas</b><small>ativas ou futuras</small></button>
-          <button class="home-tile" type="button" data-pgo="mine" data-psub="material"><span class="n" id="phome-mine">0</span><b>Comigo</b><small>linhas de material</small></button>
+        <div class="home-grid prof-kpi-grid">
+          <button class="home-tile" type="button" data-pgo="mine" data-psub="material"><span class="tile-ic tone-rose" aria-hidden="true"><svg class="ic" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></span><span class="n" id="phome-late">0</span><b>Em atraso</b><small>material fora do prazo</small></button>
+          <button class="home-tile" type="button" data-pgo="mine" data-psub="material"><span class="tile-ic tone-amber" aria-hidden="true"><svg class="ic" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M8 3v4M16 3v4M3 10h18"/></svg></span><span class="n" id="phome-today">0</span><b>Termina hoje</b><small>devoluções para hoje</small></button>
+          <button class="home-tile" type="button" data-pgo="res" data-psub="minhas"><span class="tile-ic tone-blue" aria-hidden="true"><svg class="ic" viewBox="0 0 24 24"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg></span><span class="n" id="phome-res">0</span><b>Reservas</b><small>ativas ou futuras</small></button>
+          <button class="home-tile" type="button" data-pgo="mine" data-psub="material"><span class="tile-ic tone-emerald" aria-hidden="true"><svg class="ic" viewBox="0 0 24 24"><path d="M21 8l-9-5-9 5 9 5 9-5z"/><path d="M3 8v8l9 5 9-5V8"/><path d="M12 13v8"/></svg></span><span class="n" id="phome-mine">0</span><b>Comigo</b><small>linhas de material</small></button>
         </div>
         <div class="card"><h2>Novidades e avisos</h2><div id="phome-list"></div></div>
       </div>
@@ -1019,50 +1204,82 @@
 
 <div id="admin-root" class="stage hidden">
 
-  <div id="scr-admin-setup" class="card hidden">
-    <span class="tag">primeira configuração</span>
-    <h1 class="small">Definir password de administrador</h1>
-    <p class="muted">Ainda não existe password. Define uma agora — só é pedida uma vez por dispositivo/sessão.</p>
-    <label for="setup-pw1">Nova password (mín. 8 carateres)</label>
-    <input type="password" id="setup-pw1" autocomplete="new-password">
-    <label for="setup-pw2">Confirmar password</label>
-    <input type="password" id="setup-pw2" autocomplete="new-password">
-    <button class="btn block" id="setup-submit" type="button">Definir e entrar</button>
-    <div class="error center" id="setup-error"></div>
-  </div>
+  <div class="entry-shell auth-shell">
+    <aside class="entry-visual" aria-label="Centro Tecnológico Especializado">
+      <img class="entry-photo" src="/src/assets/images/cte_workshop_lab_1797694912824.jpg" alt="Bancada do laboratório tecnológico do CTE com impressora 3D e componentes eletrónicos" referrerpolicy="no-referrer">
+      <div class="entry-scrim" aria-hidden="true"></div>
+      <div class="entry-visual-inner">
+        <a class="entry-visual-brand" href="./">
+          <img src="logo-cte.svg" width="32" height="32" alt="">
+          <span>Inventário CTE</span>
+        </a>
+        <div class="entry-visual-copy">
+          <h2>Gestão centralizada de salas, stock e equipamentos.</h2>
+          <p>Painel de administração do Centro Tecnológico Especializado · AgEÍlhavo</p>
+        </div>
+      </div>
+    </aside>
 
-  <div id="scr-admin-login" class="card hidden">
-    <span class="tag">administração</span>
-    <h1 class="small">Entrar como administrador</h1>
-    <label for="login-pw">Password</label>
-    <input type="password" id="login-pw" autocomplete="current-password">
-    <button class="btn block" id="login-submit" type="button">Entrar</button>
-    <div class="error center" id="login-error"></div>
+    <div class="entry-main">
+      <div class="entry-inner">
+        <div id="scr-admin-setup" class="card hidden">
+          <div class="auth-mark"><img src="logo-cte.svg" width="26" height="26" alt="" aria-hidden="true"><span>Inventário CTE</span></div>
+          <span class="tag">Primeira configuração</span>
+          <h1 class="small">Definir password de administrador</h1>
+          <p class="muted">Ainda não existe password. Define uma agora — só é pedida uma vez por dispositivo/sessão.</p>
+          <label for="setup-pw1">Nova password (mín. 8 carateres)</label>
+          <input type="password" id="setup-pw1" autocomplete="new-password">
+          <label for="setup-pw2">Confirmar password</label>
+          <input type="password" id="setup-pw2" autocomplete="new-password">
+          <button class="btn block" id="setup-submit" type="button">Definir e entrar</button>
+          <div class="error center" id="setup-error"></div>
+        </div>
+
+        <div id="scr-admin-login" class="card hidden">
+          <div class="auth-mark"><img src="logo-cte.svg" width="26" height="26" alt="" aria-hidden="true"><span>Inventário CTE</span></div>
+          <span class="tag">Administração</span>
+          <h1 class="small">Entrar como administrador</h1>
+          <p class="muted">Acesso reservado à coordenação e gestão do CTE.</p>
+          <label for="login-pw">Password</label>
+          <input type="password" id="login-pw" autocomplete="current-password">
+          <button class="btn block" id="login-submit" type="button">Entrar</button>
+          <div class="error center" id="login-error"></div>
+        </div>
+
+        <footer>CTE · AgEÍlhavo · <a href="privacidade.html">Privacidade</a> · <a href="termos.html">Condições</a></footer>
+      </div>
+    </div>
   </div>
 
   <div id="scr-admin-dash" class="hidden shell">
     <aside class="sidenav" id="sidenav">
-      <div class="nav-top"><span class="brand"><img class="brand-mark" src="icon-64.png" width="22" height="22" alt="" aria-hidden="true"><span>Inventário CTE</span></span><button class="icon-btn" id="nav-collapse" type="button" title="Recolher / expandir o menu" aria-label="Recolher ou expandir o menu"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg></button></div>
+      <div class="nav-top"><span class="brand"><img class="brand-mark" src="logo-cte.svg" width="24" height="24" alt="" aria-hidden="true"><span>Inventário CTE</span></span><button class="icon-btn" id="nav-collapse" type="button" title="Recolher / expandir o menu" aria-label="Recolher ou expandir o menu"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg></button></div>
       <nav class="nav" aria-label="Painel de administração">
-        <div class="nav-group">Operação</div>
-      <button class="tab-btn active" data-tab="home" data-label="Início" title="Início" aria-label="Início"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l9-8 9 8"/><path d="M5 10v10h14V10"/></svg><span class="lbl">Início</span></button>
-      <button class="tab-btn" data-tab="stock" data-label="Stock atual" title="Stock atual" aria-label="Stock atual"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 8l-9-5-9 5 9 5 9-5z"/><path d="M3 8v8l9 5 9-5V8"/><path d="M12 13v8"/></svg><span class="lbl">Stock atual</span><em class="cnt hidden" id="cnt-stock"></em></button>
-      <button class="tab-btn" data-tab="req" data-label="Pedidos" title="Pedidos" aria-label="Pedidos"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 13l3-8h12l3 8"/><path d="M3 13v6h18v-6h-5l-1 3H9l-1-3H3z"/></svg><span class="lbl">Pedidos</span><em class="cnt hidden" id="cnt-req"></em></button>
-      <button class="tab-btn" data-tab="dmg" data-label="Danificados" title="Danificados" aria-label="Danificados"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l10 18H2L12 3z"/><path d="M12 10v5"/><path d="M12 18h.01"/></svg><span class="lbl">Danificados</span><em class="cnt hidden" id="cnt-dmg"></em></button>
-      <button class="tab-btn" data-tab="fb" data-label="Feedback" title="Feedback" aria-label="Feedback"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12a8 8 0 01-11.5 7.2L4 20l1.1-4.3A8 8 0 1121 12z"/></svg><span class="lbl">Feedback</span><em class="cnt hidden" id="cnt-fb"></em></button>
-      <button class="tab-btn" data-tab="rsv" data-label="Reservas" title="Reservas" aria-label="Reservas"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M8 3v4M16 3v4M3 10h18"/></svg><span class="lbl">Reservas</span></button>
-      <button class="tab-btn" data-tab="hist" data-label="Histórico" title="Histórico" aria-label="Histórico"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><span class="lbl">Histórico</span></button>
-        <div class="nav-group">Pessoas</div>
-      <button class="tab-btn" data-tab="users" data-label="Utilizadores" title="Utilizadores" aria-label="Utilizadores"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c0-3.6 2.9-6 6.5-6s6.5 2.4 6.5 6"/><path d="M16 4.5a3.5 3.5 0 010 7"/><path d="M18 14.5c2.2.6 3.5 2.4 3.5 5"/></svg><span class="lbl">Utilizadores</span></button>
-        <div class="nav-group">Comunicação</div>
-      <button class="tab-btn" data-tab="comunicados" data-label="Comunicados por e-mail" title="Comunicados por e-mail" aria-label="Comunicados por e-mail"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3.5 6.5 12 13l8.5-6.5"/></svg><span class="lbl">Comunicados por e-mail</span></button>
+        <div class="nav-group">Visão geral</div>
+        <button class="tab-btn active" data-tab="home" data-label="Início" title="Início" aria-label="Início"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l9-8 9 8"/><path d="M5 10v10h14V10"/></svg><span class="lbl">Início</span></button>
+        <button class="tab-btn" data-tab="charts" data-label="Gráficos" title="Gráficos" aria-label="Gráficos"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V4"/><path d="M4 20h16"/><rect x="8" y="12" width="3" height="5"/><rect x="13" y="8" width="3" height="9"/><rect x="18" y="14" width="2" height="3"/></svg><span class="lbl">Gráficos</span></button>
+
+        <div class="nav-group">Espaço e material</div>
+        <button class="tab-btn" data-tab="cabs" data-label="Inventário" title="Inventário" aria-label="Inventário"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg><span class="lbl">Inventário</span></button>
+        <button class="tab-btn" data-tab="stock" data-label="Stock atual" title="Stock atual" aria-label="Stock atual"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 8l-9-5-9 5 9 5 9-5z"/><path d="M3 8v8l9 5 9-5V8"/><path d="M12 13v8"/></svg><span class="lbl">Stock atual</span><em class="cnt hidden" id="cnt-stock"></em></button>
+        <button class="tab-btn" data-tab="pcs" data-label="Computadores" title="Computadores" aria-label="Computadores"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8"/><path d="M12 16v4"/></svg><span class="lbl">Computadores</span></button>
+        <button class="tab-btn" data-tab="rsv" data-label="Reservas" title="Reservas" aria-label="Reservas"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M8 3v4M16 3v4M3 10h18"/></svg><span class="lbl">Reservas</span></button>
+
+        <div class="nav-group">Acompanhamento</div>
+        <button class="tab-btn" data-tab="req" data-label="Pedidos" title="Pedidos" aria-label="Pedidos"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 13l3-8h12l3 8"/><path d="M3 13v6h18v-6h-5l-1 3H9l-1-3H3z"/></svg><span class="lbl">Pedidos</span><em class="cnt hidden" id="cnt-req"></em></button>
+        <button class="tab-btn" data-tab="dmg" data-label="Danificados" title="Danificados" aria-label="Danificados"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l10 18H2L12 3z"/><path d="M12 10v5"/><path d="M12 18h.01"/></svg><span class="lbl">Danificados</span><em class="cnt hidden" id="cnt-dmg"></em></button>
+        <button class="tab-btn" data-tab="fb" data-label="Feedback e bugs" title="Feedback e bugs" aria-label="Feedback e bugs"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12a8 8 0 01-11.5 7.2L4 20l1.1-4.3A8 8 0 1121 12z"/></svg><span class="lbl">Feedback</span><em class="cnt hidden" id="cnt-fb"></em></button>
+        <button class="tab-btn" data-tab="hist" data-label="Histórico" title="Histórico" aria-label="Histórico"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><span class="lbl">Histórico</span></button>
+
+        <div class="nav-group">Comunidade</div>
+        <button class="tab-btn" data-tab="users" data-label="Utilizadores" title="Utilizadores" aria-label="Utilizadores"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c0-3.6 2.9-6 6.5-6s6.5 2.4 6.5 6"/><path d="M16 4.5a3.5 3.5 0 010 7"/><path d="M18 14.5c2.2.6 3.5 2.4 3.5 5"/></svg><span class="lbl">Utilizadores</span></button>
+        <button class="tab-btn" data-tab="comunicados" data-label="Comunicados" title="Comunicados" aria-label="Comunicados"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3.5 6.5 12 13l8.5-6.5"/></svg><span class="lbl">Comunicados</span></button>
+
         <div class="nav-group">Sistema</div>
-      <button class="tab-btn" data-tab="cabs" data-label="Inventário" title="Inventário" aria-label="Inventário"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg><span class="lbl">Inventário</span></button>
-      <button class="tab-btn" data-tab="pcs" data-label="Computadores" title="Computadores" aria-label="Computadores"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8"/><path d="M12 16v4"/></svg><span class="lbl">Computadores</span></button>
-      <button class="tab-btn" data-tab="charts" data-label="Gráficos" title="Gráficos" aria-label="Gráficos"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V4"/><path d="M4 20h16"/><rect x="8" y="12" width="3" height="5"/><rect x="13" y="8" width="3" height="9"/><rect x="18" y="14" width="2" height="3"/></svg><span class="lbl">Gráficos</span></button>
-      <button class="tab-btn" data-tab="settings" data-label="Definições" title="Definições" aria-label="Definições"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h10"/><path d="M18 7h2"/><circle cx="16" cy="7" r="2"/><path d="M4 17h2"/><path d="M10 17h10"/><circle cx="8" cy="17" r="2"/></svg><span class="lbl">Definições</span><em class="cnt hidden" id="cnt-settings"></em></button>
+        <button class="tab-btn" data-tab="settings" data-label="Definições" title="Definições" aria-label="Definições"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h10"/><path d="M18 7h2"/><circle cx="16" cy="7" r="2"/><path d="M4 17h2"/><path d="M10 17h10"/><circle cx="8" cy="17" r="2"/></svg><span class="lbl">Definições</span><em class="cnt hidden" id="cnt-settings"></em></button>
       </nav>
       <div class="nav-foot">
+        <a class="nav-btn" href="./" title="Abrir quiosque" aria-label="Quiosque"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M8 10h8M8 14h5"/></svg><span class="lbl">Quiosque</span></a>
         <button class="nav-btn" id="admin-refresh-all" type="button" title="Sincronizar tudo com a folha de cálculo" aria-label="Atualizar"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 10-2.3 5.7"/><path d="M20 4v7h-7"/></svg><span class="lbl">Atualizar</span></button>
         <div id="nav-theme-slot"></div>
       </div>
@@ -1083,12 +1300,12 @@
 
     <div class="panel active" id="tab-home">
       <div class="home-grid">
-        <button class="home-tile" type="button" data-go="stock" data-sub="atual" data-low="1"><span class="n" id="home-low">0</span><b>Stock baixo</b><small>itens abaixo do limite</small></button>
-        <button class="home-tile" type="button" data-go="stock" data-scroll="outstanding-card"><span class="n" id="home-out">0</span><b>Por devolver</b><small>linhas de material fora</small></button>
-        <button class="home-tile" type="button" data-go="dmg"><span class="n" id="home-dmg">0</span><b>Danificados</b><small>por tratar</small></button>
-        <button class="home-tile" type="button" data-go="stock" data-scroll="outstanding-card"><span class="n" id="home-late">0</span><b>Em atraso</b><small>fora do prazo de devolução</small></button>
-        <button class="home-tile" type="button" data-go="req"><span class="n" id="home-req">0</span><b>Pedidos</b><small>à espera de resposta</small></button>
-        <button class="home-tile" type="button" data-go="settings" data-sub="copias"><span class="n" id="home-bk" style="font-size:24px;padding:4px 0">—</span><b>Última cópia</b><small>de segurança</small></button>
+        <button class="home-tile" type="button" data-go="stock" data-sub="atual" data-low="1"><span class="tile-ic tone-rose" aria-hidden="true"><svg class="ic" viewBox="0 0 24 24"><path d="M3 17l6-6 4 4 8-8"/><path d="M17 7h4v4"/></svg></span><span class="n" id="home-low">0</span><b>Stock baixo</b><small>itens abaixo do limite</small></button>
+        <button class="home-tile" type="button" data-go="stock" data-scroll="outstanding-card"><span class="tile-ic tone-blue" aria-hidden="true"><svg class="ic" viewBox="0 0 24 24"><path d="M21 8l-9-5-9 5 9 5 9-5z"/><path d="M3 8v8l9 5 9-5V8"/><path d="M12 13v8"/></svg></span><span class="n" id="home-out">0</span><b>Por devolver</b><small>linhas de material fora</small></button>
+        <button class="home-tile" type="button" data-go="dmg"><span class="tile-ic tone-amber" aria-hidden="true"><svg class="ic" viewBox="0 0 24 24"><path d="M12 3l10 18H2L12 3z"/><path d="M12 10v5"/><path d="M12 18h.01"/></svg></span><span class="n" id="home-dmg">0</span><b>Danificados</b><small>por tratar</small></button>
+        <button class="home-tile" type="button" data-go="stock" data-scroll="outstanding-card"><span class="tile-ic tone-rose" aria-hidden="true"><svg class="ic" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></span><span class="n" id="home-late">0</span><b>Em atraso</b><small>fora do prazo de devolução</small></button>
+        <button class="home-tile" type="button" data-go="req"><span class="tile-ic tone-amber" aria-hidden="true"><svg class="ic" viewBox="0 0 24 24"><path d="M3 13l3-8h12l3 8"/><path d="M3 13v6h18v-6h-5l-1 3H9l-1-3H3z"/></svg></span><span class="n" id="home-req">0</span><b>Pedidos</b><small>à espera de resposta</small></button>
+        <button class="home-tile" type="button" data-go="settings" data-sub="copias"><span class="tile-ic tone-emerald" aria-hidden="true"><svg class="ic" viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="M9 12l2 2 4-4"/></svg></span><span class="n" id="home-bk">—</span><b>Última cópia</b><small>de segurança</small></button>
       </div>
       <div class="card"><h2>Precisa de atenção</h2><div id="home-list"></div></div>
     </div>
@@ -1517,7 +1734,7 @@
     </div>
 
     <div class="panel" id="tab-settings">
-      <div class="card" data-sub="seguranca" data-sub-label="Segurança">
+      <div class="card" data-sub="seguranca" data-sub-label="Acesso">
         <span class="tag">segurança</span>
         <h2>Alterar password de administrador</h2>
         <label>Password atual</label>
@@ -1530,7 +1747,7 @@
         <div class="error" id="settings-pw-error"></div>
       </div>
 
-      <div class="card" style="margin-top:14px" data-sub="link" data-sub-label="Link do professor">
+      <div class="card" data-sub="seguranca">
         <span class="tag">área do professor</span>
         <h2>Link da área do professor</h2>
         <p class="muted">Os professores entram com o PIN pessoal. Partilha este link só com eles (não é preciso QR).</p>
@@ -1538,7 +1755,7 @@
         <button class="btn secondary" id="prof-link-copy" type="button">📋 Copiar link</button>
       </div>
 
-      <div class="card acc-amber" style="margin-top:14px" data-sub="avisos" data-sub-label="Avisos por email">
+      <div class="card acc-amber" data-sub="avisos" data-sub-label="Notificações">
         <span class="tag">notificações automáticas</span>
         <h2>Emails de aviso</h2>
         <p class="muted">Preenche para ativar cada aviso. Deixa vazio para desligar.</p>
@@ -1670,7 +1887,7 @@
         <div class="table-wrap"><table id="cal-table"><thead><tr><th><input type="checkbox" id="cal-todos" style="width:auto" aria-label="Selecionar todos"></th><th>Data</th><th>Sala</th><th>Motivo</th><th aria-label="Ações"></th></tr></thead><tbody></tbody></table></div>
       </div>
 
-      <div class="card" style="margin-top:14px" data-sub="registo" data-sub-label="Registo de avisos">
+      <div class="card" data-sub="avisos">
         <span class="tag">registo de avisos</span>
         <h2>Últimas tentativas de envio</h2>
         <p class="muted">Cada aviso automático (e cada teste) fica registado aqui, incluindo os que falharam ou foram ignorados por não haver email configurado.</p>
@@ -1678,7 +1895,7 @@
         <div class="table-wrap"><table id="notify-log-table"><thead><tr><th>Data/Hora</th><th>Tipo</th><th>Destinatário</th><th>Resultado</th><th>Detalhe</th><th aria-label="Ações"></th></tr></thead><tbody></tbody></table></div>
       </div>
 
-      <div class="card acc-amber" data-sub="resumo" data-sub-label="Resumo semanal">
+      <div class="card acc-amber" data-sub="avisos">
         <span class="tag">resumo semanal</span>
         <h2>Resumo semanal por email</h2>
         <p class="muted">Um email com o movimento da semana, stock baixo, material por devolver e equipamento danificado. Escolhe o dia e a hora, ou desativa.</p>
@@ -1696,7 +1913,7 @@
         <label style="display:flex;align-items:center;gap:8px;font-weight:400;text-transform:none;font-size:13px"><input type="checkbox" id="dg-atraso" style="width:auto"> Enviar um lembrete por email a quem tem material em atraso (em dias de aulas, no máximo um por pessoa e por dia)</label>
       </div>
 
-      <div class="card" data-sub="resumos" data-sub-label="Resumos de saldos">
+      <div class="card" data-sub="copias">
         <span class="tag">desempenho</span>
         <h2>Resumos de saldos</h2>
         <p class="muted">Para a aplicação continuar rápida com muitos anos de histórico, os saldos, o material em posse e os danificados ficam guardados em folhas de resumo (ResumoSaldos, ResumoPosse, ResumoDanos). São derivados da folha Movimentos, que continua a ser a fonte de verdade, e podem ser reconstruídos a qualquer momento. Uma verificação automática corre de madrugada e corrige qualquer diferença.</p>
@@ -1706,7 +1923,7 @@
         <div id="res-resultado" class="muted" style="margin-top:8px"></div>
       </div>
 
-      <div class="card acc-amber" data-sub="arquivo" data-sub-label="Arquivo de movimentos">
+      <div class="card acc-amber" data-sub="arquivo" data-sub-label="Arquivo">
         <span class="tag">histórico antigo</span>
         <h2>Arquivo de movimentos antigos</h2>
         <p class="muted">Passa os movimentos com mais de alguns anos para a folha MovimentosArquivo, para a aplicação continuar rápida. <b>Só acontece quando carregas em «Arquivar agora»</b>, depois de uma cópia de segurança completa. Os saldos não mudam, o material ainda por devolver e os danificados ficam sempre em Movimentos, e o arquivo continua consultável no Histórico («Ver o arquivo»). Se for interrompido a meio, recupera-se sozinho.</p>
@@ -1721,7 +1938,7 @@
         <div id="arq-resultado" class="muted" style="margin-top:8px"></div>
       </div>
 
-      <div class="card acc-teal" data-sub="copias" data-sub-label="Cópias de segurança">
+      <div class="card acc-teal" data-sub="copias" data-sub-label="Cópias e dados">
         <span class="tag">cópias de segurança</span>
         <h2>Cópias de segurança</h2>
         <p class="muted">Um único ficheiro ZIP com todos os dados, guardado numa pasta do Drive. Cada cópia nova substitui a anterior (a antiga vai para o lixo só depois de a nova estar guardada). Opcionalmente, o mesmo ficheiro é enviado por email para <b>outra conta</b>, que fica com o histórico das cópias.</p>
