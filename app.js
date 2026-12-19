@@ -157,6 +157,8 @@ function pwaEnsureUpdateBanner_(){
   return banner;
 }
 function pwaShowUpdateBanner_(worker){
+  var lr = document.getElementById('landing-root');
+  if (lr && !lr.classList.contains('hidden')) return;
   if (!worker || PWA_UPDATE_STATE.dismissed) return;
   PWA_UPDATE_STATE.worker = worker;
   pwaAskReleaseInfo_(worker).then(function(info){
