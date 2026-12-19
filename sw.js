@@ -10,17 +10,12 @@
  *   - tipo: 'bugs' -> anuncia apenas "Resolução de bugs e problemas técnicos."
  *   - tipo: 'novidades' -> anuncia apenas as novas funções listadas em novidades[].
  */
-const CACHE_VERSAO = 'cte-inventario-v46';
+const CACHE_VERSAO = 'cte-inventario-v47';
 const CACHE = CACHE_VERSAO;
 const RELEASE_INFO = {
-  versao: 'v46',
-  tipo: 'novidades',
-  novidades: [
-    'Adicionada navegação completa por teclado e foco automático em todos os modais e janelas flutuantes.',
-    'Melhorada a apresentação de listas vazias com opções rápidas de limpeza de filtros e criação de registos.',
-    'Adicionados indicadores visuais de carregamento (skeletons) em Stock, Utilizadores e Histórico.',
-    'Páginas de Termos e Privacidade redesenhadas com o design system do sistema e sincronização de tema claro/escuro.'
-  ]
+  versao: 'v47',
+  tipo: 'bugs',
+  novidades: []
 };
 
 const PRECACHE = [

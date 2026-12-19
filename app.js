@@ -528,13 +528,31 @@ function rowModalBtn_(cfg, editable){
 }
 
 function show(id){
+  var kr = document.getElementById('kiosk-root');
+  if (kr) kr.classList.remove('hidden');
+  var lr = document.getElementById('landing-root');
+  if (lr) lr.classList.add('hidden');
+  var pr = document.getElementById('prof-root');
+  if (pr) pr.classList.add('hidden');
+  var ar = document.getElementById('admin-root');
+  if (ar) ar.classList.add('hidden');
   ['scr-loading','scr-picker','scr-pin','scr-cab-off','scr-kiosk','scr-done','scr-pc','scr-sala'].forEach(function(s){
-    document.getElementById(s).classList.toggle('hidden', s !== id);
+    var el = document.getElementById(s);
+    if (el) el.classList.toggle('hidden', s !== id);
   });
 }
 function showAdmin(id){
+  var ar = document.getElementById('admin-root');
+  if (ar) ar.classList.remove('hidden');
+  var kr = document.getElementById('kiosk-root');
+  if (kr) kr.classList.add('hidden');
+  var lr = document.getElementById('landing-root');
+  if (lr) lr.classList.add('hidden');
+  var pr = document.getElementById('prof-root');
+  if (pr) pr.classList.add('hidden');
   ['scr-admin-setup','scr-admin-login','scr-admin-dash'].forEach(function(s){
-    document.getElementById(s).classList.toggle('hidden', s !== id);
+    var el = document.getElementById(s);
+    if (el) el.classList.toggle('hidden', s !== id);
   });
 }
 
@@ -9051,7 +9069,10 @@ function salaBoot_(){
   gsRunQ('api_salaInfo', salaState.id).then(function(info){
     if (!info || !info.ok){
       document.getElementById('sala-nome').textContent = 'Sala';
-      document.getElementById('sala-estado').textContent = (info && info.error === 'sala_invalida') ? 'Este QR não corresponde a nenhuma sala.' : 'Não foi possível ler a sala.';
+      var errTxt = 'Não foi possível ler a sala.';
+      if (info && info.error === 'sala_invalida') errTxt = 'Este QR não corresponde a nenhuma sala.';
+      else if (info && info.error === 'modulo_inativo') errTxt = 'O módulo de salas e computadores está desativado nas Definições da administração.';
+      document.getElementById('sala-estado').textContent = errTxt;
       document.getElementById('sala-estado').className = 'notice late';
       document.getElementById('sala-pin-bloco').classList.add('hidden');
       document.getElementById('sala-sessoes').classList.add('hidden');
@@ -10396,16 +10417,26 @@ document.getElementById('theme-toggle').addEventListener('click', function(){
 });
 
 if (window.__IS_ADMIN__){
-  document.getElementById('kiosk-root').classList.add('hidden');
-  document.getElementById('admin-root').classList.remove('hidden');
+  var _lr = document.getElementById('landing-root'); if (_lr) _lr.classList.add('hidden');
+  var _kr = document.getElementById('kiosk-root'); if (_kr) _kr.classList.add('hidden');
+  var _ar = document.getElementById('admin-root'); if (_ar) _ar.classList.remove('hidden');
   bootAdmin();
 } else if (window.__IS_PROF__){
+  var _lr = document.getElementById('landing-root'); if (_lr) _lr.classList.add('hidden');
+  var _kr = document.getElementById('kiosk-root'); if (_kr) _kr.classList.add('hidden');
+  var _pr = document.getElementById('prof-root'); if (_pr) _pr.classList.remove('hidden');
   bootProf_();
 } else if (window.__PC_ID__){
+  var _lr = document.getElementById('landing-root'); if (_lr) _lr.classList.add('hidden');
+  var _kr = document.getElementById('kiosk-root'); if (_kr) _kr.classList.remove('hidden');
   pcBoot_();
 } else if (window.__SALA_ID__){
+  var _lr = document.getElementById('landing-root'); if (_lr) _lr.classList.add('hidden');
+  var _kr = document.getElementById('kiosk-root'); if (_kr) _kr.classList.remove('hidden');
   salaBoot_();
 } else if (window.__CABINET_ID__ || window.__OPEN_KIOSK__){
+  var _lr = document.getElementById('landing-root'); if (_lr) _lr.classList.add('hidden');
+  var _kr = document.getElementById('kiosk-root'); if (_kr) _kr.classList.remove('hidden');
   bootKiosk();
 } else {
   var _lr = document.getElementById('landing-root');
