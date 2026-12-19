@@ -8,7 +8,7 @@
  * Ao publicar uma alteração aos ficheiros em site/, subir CACHE_VERSAO (ex.: v1 -> v2).
  * Sem isso, o browser pode continuar a servir a versão anterior da cache.
  */
-const CACHE_VERSAO = 'cte-inventario-v32';
+const CACHE_VERSAO = 'cte-inventario-v33';
 const CACHE = CACHE_VERSAO;
 const PRECACHE = [
   './',
@@ -21,7 +21,7 @@ const PRECACHE = [
   './icon-512.png',
   './apple-touch-icon.png',
   './logo-cte.svg',
-  './cte-workshop-lab.jpg',
+  './src/assets/images/cte_workshop_lab_1797694912824.jpg',
   './favicon.ico',
   './favicon-32.png',
   './favicon-16.png',
