@@ -10,10 +10,10 @@
  *   - tipo: 'bugs' -> anuncia apenas "Resolução de bugs e problemas técnicos."
  *   - tipo: 'novidades' -> anuncia apenas as novas funções listadas em novidades[].
  */
-const CACHE_VERSAO = 'cte-inventario-v50';
+const CACHE_VERSAO = 'cte-inventario-v60';
 const CACHE = CACHE_VERSAO;
 const RELEASE_INFO = {
-  versao: 'v50',
+  versao: 'v60',
   tipo: 'bugs',
   novidades: []
 };
@@ -98,61 +98,43 @@ self.addEventListener('message', function (evento) {
   }
 });
 
-// Rede primeiro, com limite de tempo; se falhar, demorar ou devolver erro 5xx, usa a cópia guardada.
-function redePrimeiro(pedido, cacheKey, limitarMs, aoFalhar) {
-  return new Promise(function (resolver) {
-    var terminado = false;
-    function usarCache() {
-      caches.open(CACHE).then(function (c) {
-        return c.match(cacheKey || pedido);
-      }).then(function (emCache) {
-        if (emCache) { resolver(emCache); return; }
-        Promise.resolve(aoFalhar()).then(resolver);
+// Cache primeiro (resposta imediata) + atualização silenciosa em segundo plano (stale-while-revalidate).
+// Assim, abrir um QR ou voltar ao site é quase instantâneo mesmo com Wi-Fi fraco.
+function cachePrimeiroEAtualiza(pedido, cacheKey, evento, aoFalhar) {
+  var chave = cacheKey || pedido;
+  return caches.open(CACHE).then(function (c) {
+    return c.match(chave).then(function (emCache) {
+      var reqRede = pedido;
+      try {
+        reqRede = (pedido.mode === 'navigate')
+          ? new Request(pedido.url, { cache: 'default', redirect: 'follow' })
+          : new Request(pedido, { cache: 'default' });
+      } catch (e) {
+        reqRede = pedido;
+      }
+
+      var promRede = fetch(reqRede).then(function (resposta) {
+        if (resposta && resposta.redirected && pedido.mode === 'navigate') {
+          return emCache || Response.redirect(resposta.url, 302);
+        }
+        if (resposta && resposta.ok) {
+          c.put(chave, resposta.clone());
+        }
+        return resposta;
       }).catch(function () {
-        Promise.resolve(aoFalhar()).then(resolver);
+        return emCache || (aoFalhar ? aoFalhar() : Response.error());
       });
-    }
 
-    var temporizador = setTimeout(function () {
-      if (terminado) return;
-      terminado = true;
-      usarCache();
-    }, limitarMs);
-
-    var reqRede = pedido;
-    try {
-      reqRede = (pedido.mode === 'navigate')
-        ? new Request(pedido.url, { cache: 'no-cache', redirect: 'follow' })
-        : new Request(pedido, { cache: 'no-cache' });
-    } catch (e) {
-      reqRede = pedido;
-    }
-
-    fetch(reqRede).then(function (resposta) {
-      if (terminado) return;
-      terminado = true;
-      clearTimeout(temporizador);
-      if (resposta && resposta.redirected && pedido.mode === 'navigate') {
-        resolver(Response.redirect(resposta.url, 302));
-        return;
+      if (emCache) {
+        if (evento && typeof evento.waitUntil === 'function') {
+          evento.waitUntil(promRede.then(function () {}, function () {}));
+        }
+        return emCache;
       }
-      if (resposta && resposta.ok) {
-        var copia = resposta.clone();
-        caches.open(CACHE).then(function (c) { c.put(cacheKey || pedido, copia); });
-        resolver(resposta);
-        return;
-      }
-      if (resposta && resposta.status >= 500) {
-        usarCache();
-        return;
-      }
-      resolver(resposta);
-    }).catch(function () {
-      if (terminado) return;
-      terminado = true;
-      clearTimeout(temporizador);
-      usarCache();
+      return promRede;
     });
+  }).catch(function () {
+    return aoFalhar ? aoFalhar() : fetch(pedido);
   });
 }
 
@@ -164,12 +146,15 @@ self.addEventListener('fetch', function (evento) {
   var url = new URL(pedido.url);
   if (url.origin !== self.location.origin) return;
 
+  // Nunca servir o próprio sw.js a partir da cache: garante que atualizações chegam sempre depressa.
+  if (/\/sw\.js$/i.test(url.pathname)) return;
+
   if (pedido.mode === 'navigate') {
     // Rotas ?cab=, ?pc=, ?sala=, ?mob=, ?prof=1, ?scan=1 partilham o mesmo index.html em cache.
     var ehDocSecundario = /\/(privacidade|termos)\.html$/i.test(url.pathname);
     var cacheKey = ehDocSecundario ? pedido : './index.html';
     evento.respondWith(
-      redePrimeiro(pedido, cacheKey, TEMPO_REDE_MS, function () {
+      cachePrimeiroEAtualiza(pedido, cacheKey, evento, function () {
         return caches.open(CACHE).then(function (c) {
           return c.match(cacheKey).then(function (hit) {
             return hit || c.match('./index.html') || Response.error();
@@ -181,6 +166,6 @@ self.addEventListener('fetch', function (evento) {
   }
 
   evento.respondWith(
-    redePrimeiro(pedido, pedido, TEMPO_REDE_MS, function () { return Response.error(); })
+    cachePrimeiroEAtualiza(pedido, pedido, evento, function () { return Response.error(); })
   );
 });

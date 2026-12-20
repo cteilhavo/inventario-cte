@@ -1055,7 +1055,7 @@ const SCHEMA_VERSION = "2026-12-19-c";
 // se não coincidir com a versão que a página espera, o painel avisa que o Apps Script
 // (ou a página) está numa versão antiga — evita depurar alterações que nunca chegaram
 // ao servidor publicado.
-const CODE_REV = "2026-12-19-k";
+const CODE_REV = "2026-12-20-a";
 const SCHEMA_CACHE_KEY = "schema_v";
 const SCHEMA_CACHE_SEC = 6 * 60 * 60; // máximo permitido pelo CacheService
 
@@ -10475,11 +10475,42 @@ function api_adminPcHistorico(token, de, ate) {
 
 const SALA_TOKEN_TTL = 30 * 60;
 
-function api_salaInfo(salaId) {
+function api_salaInfo(salaId, modo) {
   const ctx = pcCtx_();
   if (!ctx.cfg.ativo) return { ok: false, error: "modulo_inativo" };
   const sala = findSala_(ctx.salas, salaId);
   if (!sala) return { ok: false, error: "sala_invalida" };
+
+  // Via rápida para QR de mobiliário: evita ler aberturas, sessões, horários e sweeps.
+  if (String(modo || "") === "mob") {
+    const cacheKey = "mob_sala_" + String(sala.id);
+    try {
+      const hit = CacheService.getScriptCache().get(cacheKey);
+      if (hit) {
+        const parsed = JSON.parse(hit);
+        if (parsed && parsed.ok) return parsed;
+      }
+    } catch (e) {}
+    const mobResp = {
+      ok: true,
+      modo: "mob",
+      sala: { id: sala.id, nome: sala.nome },
+      mobiliario: rowsToObjects_(sheet_(SHEETS.MOB))
+        .filter((m) => String(m.salaId) === String(sala.id) || String(m.sala).toLowerCase() === String(sala.nome).toLowerCase())
+        .map((m) => ({
+          id: m.id,
+          nome: m.nome,
+          quantidade: Number(m.quantidade) || 0,
+          estado: m.estado || "bom",
+          notas: m.notas || "",
+        }))
+        .sort((a, b) => String(a.nome).localeCompare(String(b.nome))),
+    };
+    try {
+      CacheService.getScriptCache().put(cacheKey, JSON.stringify(mobResp), 20);
+    } catch (e) {}
+    return mobResp;
+  }
 
   const now = new Date();
   let aberturas = rowsTail_(sheet_(SHEETS.ABERTURA), PC_TAIL_ABERTURAS);

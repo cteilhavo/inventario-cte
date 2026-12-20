@@ -1,4 +1,5 @@
 const express = require('express');
+const zlib = require('zlib');
 const path = require('path');
 
 const app = express();
@@ -19,6 +20,61 @@ app.use((req, res, next) => {
   if (BLOCKED_PATHS.has(req.path)) {
     return res.status(404).end();
   }
+  next();
+});
+
+// Lightweight gzip compression for compressible responses (no extra npm dependency)
+const COMPRESSIBLE_RE = /\.(html|js|css|svg|json|webmanifest|txt)$/i;
+app.use((req, res, next) => {
+  if (req.method !== 'GET') return next();
+  const accept = String(req.headers['accept-encoding'] || '');
+  if (!accept.includes('gzip')) return next();
+  const isRootOrHtml = req.path === '/' || !path.extname(req.path) || COMPRESSIBLE_RE.test(req.path);
+  if (!isRootOrHtml) return next();
+
+  const origWrite = res.write.bind(res);
+  const origEnd = res.end.bind(res);
+  const chunks = [];
+  let decided = false;
+  let shouldZip = false;
+
+  function decide() {
+    if (decided) return;
+    decided = true;
+    const ct = String(res.getHeader('Content-Type') || '');
+    const ce = res.getHeader('Content-Encoding');
+    shouldZip = !ce && /(text\/|javascript|json|svg|xml|manifest)/i.test(ct);
+  }
+
+  res.write = (chunk, encoding, cb) => {
+    decide();
+    if (!shouldZip) return origWrite(chunk, encoding, cb);
+    chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk, encoding));
+    if (typeof cb === 'function') cb();
+    return true;
+  };
+
+  res.end = (chunk, encoding, cb) => {
+    decide();
+    if (!shouldZip) return origEnd(chunk, encoding, cb);
+    if (chunk) chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk, encoding));
+    const buf = Buffer.concat(chunks);
+    if (buf.length < 1024) {
+      res.setHeader('Content-Length', buf.length);
+      return origEnd(buf, undefined, cb);
+    }
+    zlib.gzip(buf, { level: 6 }, (err, zipped) => {
+      if (err) {
+        res.setHeader('Content-Length', buf.length);
+        return origEnd(buf, undefined, cb);
+      }
+      res.removeHeader('Content-Length');
+      res.setHeader('Content-Encoding', 'gzip');
+      res.setHeader('Vary', 'Accept-Encoding');
+      res.setHeader('Content-Length', zipped.length);
+      origEnd(zipped, undefined, cb);
+    });
+  };
   next();
 });
 
@@ -44,6 +100,13 @@ app.use(
     setHeaders: (res, filePath) => {
       if (filePath.endsWith('.webmanifest')) {
         res.setHeader('Content-Type', 'application/manifest+json; charset=utf-8');
+        res.setHeader('Cache-Control', 'public, max-age=0, must-revalidate');
+      } else if (filePath.endsWith('sw.js') || filePath.endsWith('.html')) {
+        res.setHeader('Cache-Control', 'no-cache');
+      } else if (/\.(png|jpg|jpeg|svg|ico|webp)$/i.test(filePath)) {
+        res.setHeader('Cache-Control', 'public, max-age=604800');
+      } else if (/\.(js|css)$/i.test(filePath)) {
+        res.setHeader('Cache-Control', 'public, max-age=3600, stale-while-revalidate=86400');
       }
     },
   })

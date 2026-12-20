@@ -60,7 +60,7 @@ var API_URL = String(window.API_URL || '').trim();
 var API_TIMEOUT_MS = 30000;
 // Tem de coincidir com CODE_REV no Code.gs. Serve só de diagnóstico: se o servidor
 // publicado (ou a página em cache) estiver noutra versão, a pré-visualização avisa.
-var CODE_REV_ESPERADA = '2026-12-19-k';
+var CODE_REV_ESPERADA = '2026-12-20-a';
 (function verificarConfiguracao(){
   if (/^https:\/\/.+/.test(API_URL)) return;
   window.addEventListener('load', function(){
@@ -677,7 +677,15 @@ function bootKiosk(){
   } else {
     var noteEl = document.getElementById('picker-offline-note');
     var cacheBtn = document.getElementById('picker-cache-btn');
-    gsRun('api_getCabinets').then(function(cabs){
+    var mcBoot = loadMaterialCache_();
+    var mostrouCache = false;
+    if (mcBoot && mcBoot.cabinets && mcBoot.cabinets.length){
+      pickerCabs = mcBoot.cabinets;
+      fillPicker('');
+      show('scr-picker');
+      mostrouCache = true;
+    }
+    (mostrouCache ? gsRunQ('api_getCabinets') : gsRun('api_getCabinets')).then(function(cabs){
       cacheCabinets_(cabs);
       if (noteEl) noteEl.textContent = 'Normalmente chegas aqui digitalizando o QR colado na valência. Podes também escolher manualmente:';
       if (cacheBtn) cacheBtn.classList.add('hidden');
@@ -685,6 +693,13 @@ function bootKiosk(){
       fillPicker('');
       show('scr-picker');
     }).catch(function(){
+      if (mostrouCache){
+        if (noteEl) noteEl.textContent = isOffline_()
+          ? 'Sem ligação — a mostrar valências guardadas em cache (só leitura).'
+          : 'Não foi possível contactar o servidor. A mostrar valências em cache.';
+        if (cacheBtn) cacheBtn.classList.toggle('hidden', !hasMaterialCache_());
+        return;
+      }
       var mc = loadMaterialCache_();
       if (mc && mc.cabinets && mc.cabinets.length){
         pickerCabs = mc.cabinets;
@@ -730,24 +745,36 @@ function goPin(){
   if (pinCacheBtn) pinCacheBtn.classList.toggle('hidden', !(isOffline_() && hasMaterialCache_()));
   if (kioskState.returnOnly){
     document.getElementById('pin-cabinet-label').textContent = 'Devolução de material';
-  } else if (kioskState.cabLabel){ document.getElementById('pin-cabinet-label').textContent = kioskState.cabLabel; }
-  else gsRun('api_getCabinetInfo', kioskState.cabinetId).then(function(info){
-    if (!info){ // valência desativada ou inexistente (ex.: desativada depois de escolhida)
-      kioskState.cabLabel = null;
-      showCabOff_();
-      return;
-    }
-    cacheCabinetMeta_(info);
-    kioskState.cabLabel = info.nome + ' — ' + info.sala;
+  } else if (kioskState.cabLabel){
     document.getElementById('pin-cabinet-label').textContent = kioskState.cabLabel;
-  }).catch(function(){
-    var mc = loadMaterialCache_();
-    var c = mc && mc.itemsByCab && mc.itemsByCab[kioskState.cabinetId];
-    if (c && c.nome){
-      kioskState.cabLabel = c.nome + (c.sala ? ' — ' + c.sala : '');
+  } else {
+    var mcPin = loadMaterialCache_();
+    var cPin = mcPin && ((mcPin.itemsByCab && mcPin.itemsByCab[kioskState.cabinetId]) ||
+      (Array.isArray(mcPin.cabinets) && mcPin.cabinets.find(function(x){ return x && x.id === kioskState.cabinetId; })));
+    if (cPin && cPin.nome){
+      kioskState.cabLabel = cPin.nome + (cPin.sala ? ' — ' + cPin.sala : '');
       document.getElementById('pin-cabinet-label').textContent = kioskState.cabLabel;
     }
-  });
+    gsRun('api_getCabinetInfo', kioskState.cabinetId).then(function(info){
+      if (!info){ // valência desativada ou inexistente (ex.: desativada depois de escolhida)
+        kioskState.cabLabel = null;
+        showCabOff_();
+        return;
+      }
+      cacheCabinetMeta_(info);
+      kioskState.cabLabel = info.nome + ' — ' + info.sala;
+      document.getElementById('pin-cabinet-label').textContent = kioskState.cabLabel;
+    }).catch(function(){
+      if (!kioskState.cabLabel){
+        var mc = loadMaterialCache_();
+        var c = mc && mc.itemsByCab && mc.itemsByCab[kioskState.cabinetId];
+        if (c && c.nome){
+          kioskState.cabLabel = c.nome + (c.sala ? ' — ' + c.sala : '');
+          document.getElementById('pin-cabinet-label').textContent = kioskState.cabLabel;
+        }
+      }
+    });
+  }
   show('scr-pin');
   focusPin_();
 }
@@ -8698,14 +8725,44 @@ function pcEstadoTexto_(info){
   return partes.join(' ');
 }
 
+var PC_CACHE_KEY = 'cte-pc-cache-v1';
+function loadPcCache_(id){
+  try {
+    var all = JSON.parse(localStorage.getItem(PC_CACHE_KEY) || '{}');
+    var e = all && all[id];
+    if (e && e.computador && e.savedAt && (Date.now() - e.savedAt < 7 * 86400000)) return e;
+  } catch (err) {}
+  return null;
+}
+function savePcCache_(id, comp){
+  if (!id || !comp) return;
+  try {
+    var all = JSON.parse(localStorage.getItem(PC_CACHE_KEY) || '{}') || {};
+    all[id] = { computador: comp, savedAt: Date.now() };
+    localStorage.setItem(PC_CACHE_KEY, JSON.stringify(all));
+  } catch (err) {}
+}
+
 function pcBoot_(){
   show('scr-pc');
-  document.getElementById('pc-nome').textContent = 'A carregar…';
-  document.getElementById('pc-sala-nome').textContent = '';
-  document.getElementById('pc-pin-bloco').classList.add('hidden'); // só aparece depois de ler o posto
+  var cached = loadPcCache_(pcState.id);
   document.getElementById('pc-ok').classList.add('hidden');
   document.getElementById('pc-prof-bloco').classList.add('hidden');
-  var est0 = document.getElementById('pc-estado'); est0.className = 'notice'; est0.textContent = 'A ler o estado da sala…';
+  if (cached){
+    document.getElementById('pc-nome').textContent = cached.computador.nome || 'Computador';
+    document.getElementById('pc-sala-nome').textContent = cached.computador.sala || '';
+    document.getElementById('pc-pin-bloco').classList.remove('hidden');
+    document.getElementById('pc-erro').textContent = '';
+    pcState.pin = '';
+    pcPintarDots_();
+    pcBuildTeclado_();
+    pcBloquearTeclado_(false);
+  } else {
+    document.getElementById('pc-nome').textContent = 'A carregar…';
+    document.getElementById('pc-sala-nome').textContent = '';
+    document.getElementById('pc-pin-bloco').classList.add('hidden'); // só aparece depois de ler o posto
+  }
+  var est0 = document.getElementById('pc-estado'); est0.className = 'notice'; est0.textContent = 'A atualizar o estado da sala…';
   gsRunQ('api_pcInfo', pcState.id).then(function(info){
     if (!info || !info.ok){
       document.getElementById('pc-nome').textContent = 'Computador';
@@ -8719,20 +8776,23 @@ function pcBoot_(){
       return;
     }
     pcState.info = info;
+    savePcCache_(pcState.id, info.computador);
     document.getElementById('pc-nome').textContent = info.computador.nome;
     document.getElementById('pc-sala-nome').textContent = info.computador.sala || '';
     var est2 = document.getElementById('pc-estado');
     est2.textContent = pcEstadoTexto_(info);
     est2.className = 'notice' + ((!info.periodo && !info.aberta) ? ' late' : '');
     document.getElementById('pc-ok').classList.add('hidden');
-    document.getElementById('pc-pin-bloco').classList.remove('hidden');
-    document.getElementById('pc-erro').textContent = '';
-    pcState.pin = '';
-    pcPintarDots_();
-    pcBuildTeclado_();
-    pcBloquearTeclado_(false);
+    if (!cached){
+      document.getElementById('pc-pin-bloco').classList.remove('hidden');
+      document.getElementById('pc-erro').textContent = '';
+      pcState.pin = '';
+      pcPintarDots_();
+      pcBuildTeclado_();
+      pcBloquearTeclado_(false);
+    }
   }).catch(function(){
-    document.getElementById('pc-nome').textContent = 'Computador';
+    if (!cached) document.getElementById('pc-nome').textContent = 'Computador';
     var est3 = document.getElementById('pc-estado');
     est3.className = 'notice late';
     est3.textContent = 'Erro de ligação. Tenta outra vez.';
@@ -9131,23 +9191,63 @@ function salaPintarMobiliario_(lista, nomeSala){
   });
 }
 
+var SALA_CACHE_KEY = 'cte-sala-cache-v1';
+function loadSalaCache_(id){
+  try {
+    var all = JSON.parse(localStorage.getItem(SALA_CACHE_KEY) || '{}');
+    var e = all && all[id];
+    if (e && e.sala && e.savedAt && (Date.now() - e.savedAt < 7 * 86400000)) return e;
+  } catch (err) {}
+  return null;
+}
+function saveSalaCache_(id, sala, mobiliario){
+  if (!id || !sala) return;
+  try {
+    var all = JSON.parse(localStorage.getItem(SALA_CACHE_KEY) || '{}') || {};
+    var prev = all[id] || {};
+    all[id] = {
+      sala: sala,
+      mobiliario: Array.isArray(mobiliario) ? mobiliario : (prev.mobiliario || []),
+      savedAt: Date.now()
+    };
+    localStorage.setItem(SALA_CACHE_KEY, JSON.stringify(all));
+  } catch (err) {}
+}
+
 function salaBoot_(){
   show('scr-sala');
   salaState.id = window.__SALA_ID__ || '';
-  document.getElementById('sala-nome').textContent = 'A carregar…';
   salaState.pin = '';
   salaState.token = '';
   document.getElementById('sala-form').classList.add('hidden');
   document.getElementById('sala-ok').classList.add('hidden');
-  document.getElementById('sala-pin-bloco').classList.add('hidden'); // só aparece depois de ler a sala
   document.getElementById('sala-sessoes').classList.add('hidden');
   document.getElementById('sala-erro').textContent = '';
-  var est0 = document.getElementById('sala-estado'); est0.className = 'notice'; est0.textContent = 'A ler o estado da sala…';
 
   var qMesa = window.__IS_MESA__ || (_QS && _QS.get('mesa') === '1');
   salaSwitchView_(qMesa ? 'mesa' : 'mob');
 
-  gsRunQ('api_salaInfo', salaState.id).then(function(info){
+  var cached = loadSalaCache_(salaState.id);
+  if (cached){
+    document.getElementById('sala-nome').textContent = cached.sala.nome || 'Sala';
+    if (Array.isArray(cached.mobiliario) && cached.mobiliario.length){
+      salaPintarMobiliario_(cached.mobiliario, cached.sala.nome || '');
+    }
+    if (qMesa){
+      document.getElementById('sala-pin-bloco').classList.remove('hidden');
+      salaPintarDots_();
+      salaBuildTeclado_();
+      salaState.busy = false;
+    } else {
+      document.getElementById('sala-pin-bloco').classList.add('hidden');
+    }
+  } else {
+    document.getElementById('sala-nome').textContent = 'A carregar…';
+    document.getElementById('sala-pin-bloco').classList.add('hidden'); // só aparece depois de ler a sala
+  }
+  var est0 = document.getElementById('sala-estado'); est0.className = 'notice'; est0.textContent = 'A atualizar o estado da sala…';
+
+  gsRunQ('api_salaInfo', salaState.id, qMesa ? '' : 'mob').then(function(info){
     if (!info || !info.ok){
       document.getElementById('sala-nome').textContent = 'Sala';
       var errTxt = 'Não foi possível ler a sala.';
@@ -9164,28 +9264,35 @@ function salaBoot_(){
       return;
     }
     salaState.info = info;
+    if (info.sala) saveSalaCache_(salaState.id, info.sala, info.mobiliario);
     document.getElementById('sala-nome').textContent = (info.sala && info.sala.nome) ? info.sala.nome : 'Sala';
 
-    salaPintarMobiliario_(info.mobiliario || [], info.sala ? info.sala.nome : '');
+    if (Array.isArray(info.mobiliario)){
+      salaPintarMobiliario_(info.mobiliario, info.sala ? info.sala.nome : '');
+    }
 
-    var est = document.getElementById('sala-estado');
-    est.textContent = salaEstadoTexto_(info);
-    est.className = 'notice' + (info.aberta ? '' : ' late');
-    salaSessoesPintar_(info);
-    document.getElementById('sala-pin-bloco').classList.remove('hidden');
-    salaPintarDots_();
-    salaBuildTeclado_();
-    salaState.busy = false;
-    if (salaState.currentTab === 'mesa'){
-      var si = document.getElementById('sala-pin-input');
-      if (si && si.focus) { try { si.focus(); } catch (e) {} }
+    if (info.modo !== 'mob'){
+      var est = document.getElementById('sala-estado');
+      est.textContent = salaEstadoTexto_(info);
+      est.className = 'notice' + (info.aberta ? '' : ' late');
+      salaSessoesPintar_(info);
+      if (!cached || !qMesa){
+        document.getElementById('sala-pin-bloco').classList.remove('hidden');
+        salaPintarDots_();
+        salaBuildTeclado_();
+        salaState.busy = false;
+      }
+      if (salaState.currentTab === 'mesa' && !cached){
+        var si = document.getElementById('sala-pin-input');
+        if (si && si.focus) { try { si.focus(); } catch (e) {} }
+      }
     }
   }).catch(function(){
-    document.getElementById('sala-nome').textContent = 'Sala';
+    if (!cached) document.getElementById('sala-nome').textContent = 'Sala';
     document.getElementById('sala-estado').textContent = 'Erro de ligação.';
     document.getElementById('sala-estado').className = 'notice late';
     var sub = document.getElementById('sala-mob-sub');
-    if (sub) sub.textContent = 'Erro de ligação ao servidor.';
+    if (sub && !cached) sub.textContent = 'Erro de ligação ao servidor.';
   });
 }
 
@@ -10496,17 +10603,52 @@ function currentTheme(){ return document.documentElement.getAttribute('data-them
 function applyTheme(t){
   document.documentElement.setAttribute('data-theme', t);
   try{ localStorage.setItem('cte-theme', t); } catch(e){ /* sem armazenamento: vale só nesta sessão */ }
-  var b = document.getElementById('theme-toggle');
-  if (b){
-    b.innerHTML = (t === 'dark' ? ICON_MOON : ICON_SUN) + '<span class="lbl">Tema ' + (t === 'dark' ? 'escuro' : 'claro') + '</span><span class="sw"></span>';
-    b.title = t === 'dark' ? 'Mudar para tema claro' : 'Mudar para tema escuro';
-    b.setAttribute('aria-label', b.title);
-  }
+  var html = (t === 'dark' ? ICON_MOON : ICON_SUN) + '<span class="lbl">Tema ' + (t === 'dark' ? 'escuro' : 'claro') + '</span><span class="sw"></span>';
+  var title = t === 'dark' ? 'Mudar para tema claro' : 'Mudar para tema escuro';
+  ['theme-toggle', 'lp-theme-toggle'].forEach(function(id){
+    var b = document.getElementById(id);
+    if (b){
+      b.innerHTML = html;
+      b.title = title;
+      b.setAttribute('aria-label', title);
+      b.setAttribute('aria-pressed', t === 'dark' ? 'true' : 'false');
+    }
+  });
 }
 applyTheme(currentTheme());
 document.getElementById('theme-toggle').addEventListener('click', function(){
   applyTheme(currentTheme() === 'light' ? 'dark' : 'light');
 });
+(function initLandingMenu_(){
+  var btn = document.getElementById('lp-menu-btn');
+  var drawer = document.getElementById('lp-menu-drawer');
+  var lpTheme = document.getElementById('lp-theme-toggle');
+  if (lpTheme){
+    lpTheme.addEventListener('click', function(){
+      applyTheme(currentTheme() === 'light' ? 'dark' : 'light');
+    });
+  }
+  if (!btn || !drawer) return;
+  function setOpen(open){
+    drawer.classList.toggle('hidden', !open);
+    btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+    btn.setAttribute('aria-label', open ? 'Fechar menu' : 'Abrir menu');
+  }
+  btn.addEventListener('click', function(e){
+    e.stopPropagation();
+    setOpen(drawer.classList.contains('hidden'));
+  });
+  drawer.addEventListener('click', function(e){
+    if (e.target && e.target.closest && e.target.closest('a')) setOpen(false);
+  });
+  document.addEventListener('click', function(e){
+    if (drawer.classList.contains('hidden')) return;
+    if (!drawer.contains(e.target) && !btn.contains(e.target)) setOpen(false);
+  });
+  document.addEventListener('keydown', function(e){
+    if (e.key === 'Escape' && !drawer.classList.contains('hidden')) setOpen(false);
+  });
+})();
 
 if (window.__IS_ADMIN__){
   var _lr = document.getElementById('landing-root'); if (_lr) _lr.classList.add('hidden');
