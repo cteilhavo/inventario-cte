@@ -9060,22 +9060,16 @@ function salaHora_(iso){
 
 function salaSwitchView_(view){
   salaState.currentTab = view;
-  var tabMob = document.getElementById('sala-tab-mob');
-  var tabMesa = document.getElementById('sala-tab-mesa');
   var viewMob = document.getElementById('sala-view-mob');
   var viewMesa = document.getElementById('sala-view-mesa');
   var tag = document.getElementById('sala-tag');
   if (view === 'mesa'){
-    if (tabMob) { tabMob.classList.add('secondary'); tabMob.setAttribute('aria-selected', 'false'); }
-    if (tabMesa) { tabMesa.classList.remove('secondary'); tabMesa.setAttribute('aria-selected', 'true'); }
     if (viewMob) viewMob.classList.add('hidden');
     if (viewMesa) viewMesa.classList.remove('hidden');
     if (tag) tag.textContent = 'mesa do professor';
     var si = document.getElementById('sala-pin-input');
     if (si && si.focus) { try { si.focus(); } catch (e) {} }
   } else {
-    if (tabMob) { tabMob.classList.remove('secondary'); tabMob.setAttribute('aria-selected', 'true'); }
-    if (tabMesa) { tabMesa.classList.add('secondary'); tabMesa.setAttribute('aria-selected', 'false'); }
     if (viewMob) viewMob.classList.remove('hidden');
     if (viewMesa) viewMesa.classList.add('hidden');
     if (tag) tag.textContent = 'mobiliário da sala';
@@ -9321,10 +9315,6 @@ function salaFechar_(){
 document.getElementById('sala-abrir').addEventListener('click', salaAbrir_);
 document.getElementById('sala-fechar').addEventListener('click', salaFechar_);
 document.getElementById('sala-voltar').addEventListener('click', salaBoot_);
-var _tabMob = document.getElementById('sala-tab-mob');
-if (_tabMob) _tabMob.addEventListener('click', function(){ salaSwitchView_('mob'); });
-var _tabMesa = document.getElementById('sala-tab-mesa');
-if (_tabMesa) _tabMesa.addEventListener('click', function(){ salaSwitchView_('mesa'); });
 
 /* ============================================================
    REPORTAR BUGS — disponível em todos os ecrãs

@@ -10,10 +10,10 @@
  *   - tipo: 'bugs' -> anuncia apenas "Resolução de bugs e problemas técnicos."
  *   - tipo: 'novidades' -> anuncia apenas as novas funções listadas em novidades[].
  */
-const CACHE_VERSAO = 'cte-inventario-v49';
+const CACHE_VERSAO = 'cte-inventario-v50';
 const CACHE = CACHE_VERSAO;
 const RELEASE_INFO = {
-  versao: 'v49',
+  versao: 'v50',
   tipo: 'bugs',
   novidades: []
 };
