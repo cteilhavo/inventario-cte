@@ -9,31 +9,37 @@ console.log('🔍 A iniciar verificação de sanidade do Inventário CTE...');
 
 let erros = 0;
 
-// 1. Verificar correspondência de CODE_REV entre Code.gs e app.js
+// 1. Verificar correspondência de CODE_REV entre Code.gs e app.js (quando Code.gs está presente localmente)
 try {
-  const codeGs = fs.readFileSync(path.join(__dirname, 'Code.gs'), 'utf8');
+  const codeGsPath = path.join(__dirname, 'Code.gs');
   const appJs = fs.readFileSync(path.join(__dirname, 'app.js'), 'utf8');
-
-  const matchCode = codeGs.match(/const\s+CODE_REV\s*=\s*"([^"]+)"/);
   const matchApp = appJs.match(/var\s+CODE_REV_ESPERADA\s*=\s*'([^']+)'/);
 
-  if (!matchCode) {
-    console.error('❌ CODE_REV não encontrado em Code.gs');
-    erros++;
-  } else if (!matchApp) {
-    console.error('❌ CODE_REV_ESPERADA não encontrado em app.js');
-    erros++;
+  if (!fs.existsSync(codeGsPath)) {
+    console.log('ℹ️  Code.gs não está presente (repositório público apenas com frontend).');
+    if (matchApp) console.log('   - app.js (CODE_REV_ESPERADA):', matchApp[1]);
   } else {
-    const revGs = matchCode[1];
-    const revApp = matchApp[1];
-    console.log('📌 Versões de código detetadas:');
-    console.log('   - Code.gs (CODE_REV):', revGs);
-    console.log('   - app.js (CODE_REV_ESPERADA):', revApp);
-    if (revGs === revApp) {
-      console.log('   ✅ Versões sincronizadas com sucesso.');
-    } else {
-      console.error('   ❌ ERRO: CODE_REV em Code.gs e CODE_REV_ESPERADA em app.js estão dessincronizados!');
+    const codeGs = fs.readFileSync(codeGsPath, 'utf8');
+    const matchCode = codeGs.match(/const\s+CODE_REV\s*=\s*"([^"]+)"/);
+
+    if (!matchCode) {
+      console.error('❌ CODE_REV não encontrado em Code.gs');
       erros++;
+    } else if (!matchApp) {
+      console.error('❌ CODE_REV_ESPERADA não encontrado em app.js');
+      erros++;
+    } else {
+      const revGs = matchCode[1];
+      const revApp = matchApp[1];
+      console.log('📌 Versões de código detetadas:');
+      console.log('   - Code.gs (CODE_REV):', revGs);
+      console.log('   - app.js (CODE_REV_ESPERADA):', revApp);
+      if (revGs === revApp) {
+        console.log('   ✅ Versões sincronizadas com sucesso.');
+      } else {
+        console.error('   ❌ ERRO: CODE_REV em Code.gs e CODE_REV_ESPERADA em app.js estão dessincronizados!');
+        erros++;
+      }
     }
   }
 } catch (e) {

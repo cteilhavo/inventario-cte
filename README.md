@@ -9,7 +9,7 @@ Centro Tecnológico Especializado · Escola Secundária Dr. João Carlos Celesti
 
 ![Frontend](https://img.shields.io/badge/Frontend-HTML%20%C2%B7%20CSS%20%C2%B7%20JS-1D4ED8?style=flat-square)
 ![PWA](https://img.shields.io/badge/PWA-Offline%20Ready-047857?style=flat-square)
-![Cache](https://img.shields.io/badge/Service%20Worker-v60-0F172A?style=flat-square)
+![Cache](https://img.shields.io/badge/Service%20Worker-v62-0F172A?style=flat-square)
 ![Backend](https://img.shields.io/badge/Backend-Google%20Apps%20Script-1D4ED8?style=flat-square)
 ![CODE_REV](https://img.shields.io/badge/CODE__REV-2026--12--20--a-475569?style=flat-square)
 
@@ -60,17 +60,16 @@ O **Inventário CTE** foi pensado para tornar o dia a dia nos laboratórios tecn
 ├── app.js              # Lógica do frontend, cache local, rotas QR e comunicação com a API
 ├── icons.js            # Ícones vetoriais internos
 ├── config.js           # Endereço da API publicada (Google Apps Script /exec)
-├── sw.js               # Service Worker (cache v60, stale-while-revalidate e aviso de atualizações)
+├── sw.js               # Service Worker (cache v62, stale-while-revalidate e aviso de atualizações)
 ├── server.js           # Servidor Express local com compressão gzip e cabeçalhos de cache
 ├── qrlib.js / jsqr.js  # Geração (admin) e leitura local de códigos QR
-├── Code.gs             # Backend Google Apps Script ligado à Google Sheet
 ├── verify.js           # Verificação automática de versões e assets do precache
 ├── privacidade.html    # Política de privacidade
 └── termos.html         # Termos de utilização
 ```
 
-- **Frontend**: Aplicação estática (HTML/CSS/JS) alojada como PWA (ex.: GitHub Pages), sem build obrigatório.
-- **Backend**: Google Apps Script (`Code.gs`) ligado à Google Sheet, comunicado via `POST` (`text/plain`) sem expor segredos no cliente.
+- **Frontend (código aberto)**: Aplicação estática (HTML/CSS/JS) alojada como PWA (ex.: GitHub Pages), sem build obrigatório.
+- **Backend (privado)**: Google Apps Script (`Code.gs`, não incluído neste repositório público) ligado à Google Sheet, comunicado via `POST` (`text/plain`) sem expor segredos no cliente.
 - **Desempenho**: Compressão gzip no servidor local, fonte não bloqueante, carregamento diferido de scripts/imagens ocultas, cache local instantânea nos ecrãs QR e via rápida em cache no `Code.gs` para o mobiliário da sala.
 
 ## 💻 Executar Localmente
@@ -99,13 +98,13 @@ O script confirma:
 
 Para manter o backend (Google Apps Script) e o frontend (GitHub Pages / PWA) em perfeita sincronia:
 
-1. **Atualizar o Backend (`Code.gs`)**
-   - Copiar o conteúdo atualizado de `Code.gs` para o editor do Google Apps Script ligado à Google Sheet.
+1. **Atualizar o Backend (privado, no Google Apps Script)**
+   - Colar o `Code.gs` atualizado diretamente no editor do Google Apps Script ligado à Google Sheet (este ficheiro fica fora do repositório público via `.gitignore`).
    - Publicar uma nova versão (*Implementar > Gerir implementações > Nova versão*).
 2. **Confirmar `CODE_REV`**
    - Garantir que `CODE_REV` (`Code.gs`) e `CODE_REV_ESPERADA` (`app.js`) têm exatamente o mesmo valor (atualmente `2026-12-20-a`).
 3. **Atualizar o Service Worker (`sw.js`)**
-   - Subir `CACHE_VERSAO` e `RELEASE_INFO.versao` (atualmente `v60`) para que os dispositivos recebam a nova versão automaticamente.
+   - Subir `CACHE_VERSAO` e `RELEASE_INFO.versao` (atualmente `v62`) para que os dispositivos recebam a nova versão automaticamente.
 4. **Correr a verificação e sincronizar o GitHub**
    - Executar `node verify.js` e `npm run lint` antes de enviar as alterações para o repositório.
 
@@ -117,5 +116,5 @@ Para manter o backend (Google Apps Script) e o frontend (GitHub Pages / PWA) em 
 ---
 
 <div align="center">
-  <sub>Projeto interno · Centro Tecnológico Especializado · AgEÍlhavo</sub>
+  <sub>Projeto interno de código aberto · <a href="https://github.com/cteilhavo/inventario-cte">cteilhavo/inventario-cte</a> · AgEÍlhavo</sub>
 </div>

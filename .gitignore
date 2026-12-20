@@ -22,6 +22,15 @@
 # Dependências locais
 node_modules/
 
+# Backend privado (mantido diretamente no Google Apps Script)
+Code.gs
+
+# Ficheiros internos do ambiente e capturas temporárias
+.aistudio/
+public/assets/aistudio/
+.env
+.env.*
+
 # Sistema
 .DS_Store
 Thumbs.db
