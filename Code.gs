@@ -1055,7 +1055,7 @@ const SCHEMA_VERSION = "2026-12-19-c";
 // se não coincidir com a versão que a página espera, o painel avisa que o Apps Script
 // (ou a página) está numa versão antiga — evita depurar alterações que nunca chegaram
 // ao servidor publicado.
-const CODE_REV = "2026-12-19-j";
+const CODE_REV = "2026-12-19-k";
 const SCHEMA_CACHE_KEY = "schema_v";
 const SCHEMA_CACHE_SEC = 6 * 60 * 60; // máximo permitido pelo CacheService
 
@@ -10533,6 +10533,16 @@ function api_salaInfo(salaId) {
       .split("|")
       .map((x) => x.trim())
       .filter(Boolean),
+    mobiliario: rowsToObjects_(sheet_(SHEETS.MOB))
+      .filter((m) => String(m.salaId) === String(sala.id) || String(m.sala).toLowerCase() === String(sala.nome).toLowerCase())
+      .map((m) => ({
+        id: m.id,
+        nome: m.nome,
+        quantidade: Number(m.quantidade) || 0,
+        estado: m.estado || "bom",
+        notas: m.notas || "",
+      }))
+      .sort((a, b) => String(a.nome).localeCompare(String(b.nome))),
   };
 }
 

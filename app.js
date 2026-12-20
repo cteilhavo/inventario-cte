@@ -9,7 +9,9 @@ window.__CABINET_ID__ = _QS.get('cab') || '';
 window.__IS_ADMIN__ = _QS.get('admin') === '1';
 window.__IS_PROF__ = _QS.get('prof') === '1';
 window.__PC_ID__ = _QS.get('pc') || '';
-window.__SALA_ID__ = _QS.get('sala') || '';
+window.__SALA_ID__ = _QS.get('sala') || _QS.get('mob') || '';
+window.__IS_MOB__ = _QS.get('mob') === '1' || !!_QS.get('mob');
+window.__IS_MESA__ = _QS.get('mesa') === '1';
 window.__OPEN_SCAN__ = _QS.get('scan') === '1';
 window.__OPEN_KIOSK__ = _QS.get('kiosk') === '1';
 
@@ -58,7 +60,7 @@ var API_URL = String(window.API_URL || '').trim();
 var API_TIMEOUT_MS = 30000;
 // Tem de coincidir com CODE_REV no Code.gs. Serve só de diagnóstico: se o servidor
 // publicado (ou a página em cache) estiver noutra versão, a pré-visualização avisa.
-var CODE_REV_ESPERADA = '2026-12-19-j';
+var CODE_REV_ESPERADA = '2026-12-19-k';
 (function verificarConfiguracao(){
   if (/^https:\/\/.+/.test(API_URL)) return;
   window.addEventListener('load', function(){
@@ -3281,7 +3283,7 @@ if (_invQrFiltBtn){
         etiquetasCabs.push({ nome: r.cab, sub: r.sala, url: invCabUrl_(r.cabId) });
       } else if (r.kind !== 'item' && r.salaId && !seenMobSala[r.salaId]){
         seenMobSala[r.salaId] = true;
-        etiquetasMob.push({ nome: 'Mobiliário', sub: r.sala, url: pcUrlSala_(r.salaId) });
+        etiquetasMob.push({ nome: 'Mobiliário', sub: r.sala, url: pcUrlMobiliario_(r.salaId) });
       }
     });
     var etiquetas = etiquetasCabs.slice();
@@ -7070,7 +7072,7 @@ function renderProfHome_(){
           var lnk = document.createElement('a');
           lnk.className = 'btn danger';
           lnk.style.margin = '0';
-          lnk.href = baseSalaUrl + '?sala=' + encodeURIComponent(x.salaId);
+          lnk.href = baseSalaUrl + '?sala=' + encodeURIComponent(x.salaId) + '&mesa=1';
           lnk.textContent = 'Abrir ecrã da sala';
           item.appendChild(lnk);
         }
@@ -7918,7 +7920,8 @@ document.getElementById('mob-add').addEventListener('click', function(){
 var PC_ESTADOS_LABEL = { ativo: 'Ativo', inativo: 'Inativo', manutencao: 'Em manutenção' };
 
 function pcUrlComputador_(id){ return (dashCache && dashCache.appUrl ? dashCache.appUrl : '') + '?pc=' + encodeURIComponent(id); }
-function pcUrlSala_(id){ return (dashCache && dashCache.appUrl ? dashCache.appUrl : '') + '?sala=' + encodeURIComponent(id); }
+function pcUrlSala_(id){ return (dashCache && dashCache.appUrl ? dashCache.appUrl : '') + '?sala=' + encodeURIComponent(id) + '&mesa=1'; }
+function pcUrlMobiliario_(id){ return (dashCache && dashCache.appUrl ? dashCache.appUrl : '') + '?sala=' + encodeURIComponent(id) + '&mob=1'; }
 
 function pcQrSvg_(url, cellSize){
   var qr = qrcode(0, 'M');
@@ -9055,8 +9058,88 @@ function salaHora_(iso){
   return p(d.getHours()) + ':' + p(d.getMinutes());
 }
 
+function salaSwitchView_(view){
+  salaState.currentTab = view;
+  var tabMob = document.getElementById('sala-tab-mob');
+  var tabMesa = document.getElementById('sala-tab-mesa');
+  var viewMob = document.getElementById('sala-view-mob');
+  var viewMesa = document.getElementById('sala-view-mesa');
+  var tag = document.getElementById('sala-tag');
+  if (view === 'mesa'){
+    if (tabMob) { tabMob.classList.add('secondary'); tabMob.setAttribute('aria-selected', 'false'); }
+    if (tabMesa) { tabMesa.classList.remove('secondary'); tabMesa.setAttribute('aria-selected', 'true'); }
+    if (viewMob) viewMob.classList.add('hidden');
+    if (viewMesa) viewMesa.classList.remove('hidden');
+    if (tag) tag.textContent = 'mesa do professor';
+    var si = document.getElementById('sala-pin-input');
+    if (si && si.focus) { try { si.focus(); } catch (e) {} }
+  } else {
+    if (tabMob) { tabMob.classList.remove('secondary'); tabMob.setAttribute('aria-selected', 'true'); }
+    if (tabMesa) { tabMesa.classList.add('secondary'); tabMesa.setAttribute('aria-selected', 'false'); }
+    if (viewMob) viewMob.classList.remove('hidden');
+    if (viewMesa) viewMesa.classList.add('hidden');
+    if (tag) tag.textContent = 'mobiliário da sala';
+  }
+}
+
+function salaPintarMobiliario_(lista, nomeSala){
+  var tb = document.querySelector('#sala-mob-tabela tbody');
+  var vazio = document.getElementById('sala-mob-vazio');
+  var sub = document.getElementById('sala-mob-sub');
+  if (!tb) return;
+  tb.innerHTML = '';
+  var itens = (lista || []).slice().sort(function(a, b){
+    return String(a.nome || '').localeCompare(String(b.nome || ''), 'pt', { numeric: true });
+  });
+  if (sub){
+    var totalQtd = itens.reduce(function(s, x){ return s + (Number(x.quantidade) || 0); }, 0);
+    sub.textContent = itens.length
+      ? (itens.length + (itens.length === 1 ? ' registo de mobiliário' : ' registos de mobiliário') + ' (' + totalQtd + ' unidades no total)')
+      : 'Sem mobiliário registado nesta sala.';
+  }
+  if (!itens.length){
+    if (vazio) { vazio.textContent = 'Nenhum mobiliário registado nesta sala.'; vazio.classList.remove('hidden'); }
+    return;
+  }
+  if (vazio) vazio.classList.add('hidden');
+  itens.forEach(function(m){
+    var tr = document.createElement('tr');
+
+    var tdNome = document.createElement('td');
+    tdNome.setAttribute('data-label', 'Móvel / Equipamento');
+    var strong = document.createElement('strong');
+    strong.textContent = m.nome || '—';
+    tdNome.appendChild(strong);
+    tr.appendChild(tdNome);
+
+    var tdQtd = document.createElement('td');
+    tdQtd.setAttribute('data-label', 'Qtd');
+    tdQtd.textContent = fmtQty(m.quantidade);
+    tr.appendChild(tdQtd);
+
+    var tdEstado = document.createElement('td');
+    tdEstado.setAttribute('data-label', 'Estado');
+    var badge = document.createElement('span');
+    var estKey = String(m.estado || 'bom').toLowerCase();
+    var cls = estKey === 'mau' ? 'badge low' : (estKey === 'razoavel' ? 'badge mob-razoavel' : 'badge cat');
+    badge.className = cls;
+    badge.textContent = (typeof MOB_LABELS !== 'undefined' && MOB_LABELS[estKey]) ? MOB_LABELS[estKey] : (m.estado || 'Bom');
+    tdEstado.appendChild(badge);
+    tr.appendChild(tdEstado);
+
+    var tdNotas = document.createElement('td');
+    tdNotas.setAttribute('data-label', 'Notas');
+    tdNotas.className = 'muted';
+    tdNotas.textContent = m.notas ? m.notas : '—';
+    tr.appendChild(tdNotas);
+
+    tb.appendChild(tr);
+  });
+}
+
 function salaBoot_(){
   show('scr-sala');
+  salaState.id = window.__SALA_ID__ || '';
   document.getElementById('sala-nome').textContent = 'A carregar…';
   salaState.pin = '';
   salaState.token = '';
@@ -9066,6 +9149,10 @@ function salaBoot_(){
   document.getElementById('sala-sessoes').classList.add('hidden');
   document.getElementById('sala-erro').textContent = '';
   var est0 = document.getElementById('sala-estado'); est0.className = 'notice'; est0.textContent = 'A ler o estado da sala…';
+
+  var qMesa = window.__IS_MESA__ || (_QS && _QS.get('mesa') === '1');
+  salaSwitchView_(qMesa ? 'mesa' : 'mob');
+
   gsRunQ('api_salaInfo', salaState.id).then(function(info){
     if (!info || !info.ok){
       document.getElementById('sala-nome').textContent = 'Sala';
@@ -9074,12 +9161,19 @@ function salaBoot_(){
       else if (info && info.error === 'modulo_inativo') errTxt = 'O módulo de salas e computadores está desativado nas Definições da administração.';
       document.getElementById('sala-estado').textContent = errTxt;
       document.getElementById('sala-estado').className = 'notice late';
+      var sub = document.getElementById('sala-mob-sub');
+      if (sub) sub.textContent = errTxt;
+      var vazio = document.getElementById('sala-mob-vazio');
+      if (vazio) { vazio.textContent = errTxt; vazio.classList.remove('hidden'); }
       document.getElementById('sala-pin-bloco').classList.add('hidden');
       document.getElementById('sala-sessoes').classList.add('hidden');
       return;
     }
     salaState.info = info;
-    document.getElementById('sala-nome').textContent = info.sala.nome;
+    document.getElementById('sala-nome').textContent = (info.sala && info.sala.nome) ? info.sala.nome : 'Sala';
+
+    salaPintarMobiliario_(info.mobiliario || [], info.sala ? info.sala.nome : '');
+
     var est = document.getElementById('sala-estado');
     est.textContent = salaEstadoTexto_(info);
     est.className = 'notice' + (info.aberta ? '' : ' late');
@@ -9088,12 +9182,16 @@ function salaBoot_(){
     salaPintarDots_();
     salaBuildTeclado_();
     salaState.busy = false;
-    var si = document.getElementById('sala-pin-input');
-    if (si && si.focus) { try { si.focus(); } catch (e) {} }
+    if (salaState.currentTab === 'mesa'){
+      var si = document.getElementById('sala-pin-input');
+      if (si && si.focus) { try { si.focus(); } catch (e) {} }
+    }
   }).catch(function(){
     document.getElementById('sala-nome').textContent = 'Sala';
     document.getElementById('sala-estado').textContent = 'Erro de ligação.';
     document.getElementById('sala-estado').className = 'notice late';
+    var sub = document.getElementById('sala-mob-sub');
+    if (sub) sub.textContent = 'Erro de ligação ao servidor.';
   });
 }
 
@@ -9223,6 +9321,10 @@ function salaFechar_(){
 document.getElementById('sala-abrir').addEventListener('click', salaAbrir_);
 document.getElementById('sala-fechar').addEventListener('click', salaFechar_);
 document.getElementById('sala-voltar').addEventListener('click', salaBoot_);
+var _tabMob = document.getElementById('sala-tab-mob');
+if (_tabMob) _tabMob.addEventListener('click', function(){ salaSwitchView_('mob'); });
+var _tabMesa = document.getElementById('sala-tab-mesa');
+if (_tabMesa) _tabMesa.addEventListener('click', function(){ salaSwitchView_('mesa'); });
 
 /* ============================================================
    REPORTAR BUGS — disponível em todos os ecrãs
@@ -9260,7 +9362,7 @@ function bugOrigem_(){
   if (window.__SALA_ID__){
     var sl = salaState && salaState.info && salaState.info.sala;
     var nomeSala = sl ? sl.nome : (salaState && salaState.id) || 'sala';
-    return 'Mesa do professor · ' + nomeSala;
+    return (salaState && salaState.currentTab === 'mesa' ? 'Mesa do professor · ' : 'Mobiliário da sala · ') + nomeSala;
   }
   var cab = (kioskState && (kioskState.cabLabel || (kioskState.cabinet && (kioskState.cabinet.nome + ' — ' + kioskState.cabinet.sala)))) || '';
   if (bugVisivel_('scr-picker')) return 'Quiosque · escolher valência';
@@ -11441,8 +11543,14 @@ function parseSafeQrRoute_(raw){
     var out = new URLSearchParams();
     if (p.get('cab')) out.set('cab', p.get('cab'));
     else if (p.get('pc')) out.set('pc', p.get('pc'));
-    else if (p.get('sala')) out.set('sala', p.get('sala'));
-    else if (p.get('prof') === '1') out.set('prof', '1');
+    else if (p.get('sala')) {
+      out.set('sala', p.get('sala'));
+      if (p.get('mob')) out.set('mob', p.get('mob'));
+      if (p.get('mesa')) out.set('mesa', p.get('mesa'));
+    } else if (p.get('mob')) {
+      out.set('sala', p.get('mob'));
+      out.set('mob', '1');
+    } else if (p.get('prof') === '1') out.set('prof', '1');
     else return null;
     return './?' + out.toString();
   } catch (e){ return null; }

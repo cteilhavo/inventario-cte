@@ -30,7 +30,8 @@
   if (p.get('admin') === '1') nome = 'CTE Admin';
   else if (p.get('prof') === '1') nome = 'CTE Professor';
   else if (p.get('pc')) nome = 'CTE Posto';
-  else if (p.get('sala')) nome = 'CTE Mesa';
+  else if (p.get('sala')) nome = p.get('mesa') === '1' ? 'CTE Mesa' : 'CTE Mobiliário';
+  else if (p.get('mob')) nome = 'CTE Mobiliário';
   else if (p.get('cab')) nome = 'Inventário CTE';
   if (!nome) return;
   var base = new URL('./', location.href).href;
@@ -1017,45 +1018,64 @@
   </div>
 
   <div id="scr-sala" class="card acc-amber hidden">
-    <span class="tag">mesa do professor</span>
+    <span class="tag" id="sala-tag">mobiliário da sala</span>
     <h1 class="small" id="sala-nome">—</h1>
-    <div id="sala-estado" class="notice"></div>
 
-    <div id="sala-sessoes" class="hidden">
-      <p id="sala-sessoes-titulo">Computadores em uso</p>
+    <div class="sala-tabs" style="display:flex;gap:8px;margin:12px 0 16px">
+      <button type="button" class="btn" id="sala-tab-mob" style="flex:1">🪑 Mobiliário da sala</button>
+      <button type="button" class="btn secondary" id="sala-tab-mesa" style="flex:1">👩‍🏫 Mesa do professor</button>
+    </div>
+
+    <div id="sala-view-mob">
+      <p class="muted" id="sala-mob-sub" style="margin:0 0 10px;font-size:13.5px"></p>
       <div class="table-wrap">
-        <table id="sala-sessoes-tabela">
-          <thead><tr><th>Computador</th><th>Aluno</th><th>Desde</th><th>Até</th></tr></thead>
+        <table id="sala-mob-tabela">
+          <thead><tr><th>Móvel / Equipamento</th><th>Qtd</th><th>Estado</th><th>Notas</th></tr></thead>
           <tbody></tbody>
         </table>
       </div>
+      <p id="sala-mob-vazio" class="muted hidden" style="margin-top:12px;text-align:center">Nenhum mobiliário registado nesta sala.</p>
     </div>
 
-    <div id="sala-pin-bloco">
-      <p class="subtitle" id="sala-pin-hint">Introduz o teu PIN para abrir a sala.</p>
-      <input type="password" id="sala-pin-input" inputmode="numeric" pattern="[0-9]*" autocomplete="off" maxlength="8" placeholder="Introduz o teu PIN" aria-label="PIN pessoal" aria-describedby="sala-erro">
-      <button class="btn block" id="sala-pin-submit" type="button">Confirmar</button>
-      <div class="error center" id="sala-erro" role="alert"></div>
-    </div>
+    <div id="sala-view-mesa" class="hidden">
+      <div id="sala-estado" class="notice"></div>
 
-    <div id="sala-form" class="hidden">
-      <p class="muted" id="sala-form-info"></p>
-      <label>Motivo</label>
-      <select id="sala-motivo"></select>
-      <label>Fechar às</label>
-      <select id="sala-fecho"></select>
-      <button class="btn block" id="sala-abrir" type="button">Abrir sala</button>
-      <button class="btn danger block hidden" id="sala-fechar" type="button">Fechar a sala agora</button>
-      <div class="error" id="sala-form-erro"></div>
-    </div>
+      <div id="sala-sessoes" class="hidden">
+        <p id="sala-sessoes-titulo">Computadores em uso</p>
+        <div class="table-wrap">
+          <table id="sala-sessoes-tabela">
+            <thead><tr><th>Computador</th><th>Aluno</th><th>Desde</th><th>Até</th></tr></thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </div>
 
-    <div id="sala-ok" class="hidden">
-      <div style="font-size:40px;text-align:center;margin:10px 0">✅</div>
-      <p class="center" id="sala-ok-msg"></p>
-      <p class="muted center" id="sala-ok-sub"></p>
-      <button class="btn secondary block" id="sala-voltar" type="button">Voltar</button>
+      <div id="sala-pin-bloco">
+        <p class="subtitle" id="sala-pin-hint">Introduz o teu PIN para abrir a sala.</p>
+        <input type="password" id="sala-pin-input" inputmode="numeric" pattern="[0-9]*" autocomplete="off" maxlength="8" placeholder="Introduz o teu PIN" aria-label="PIN pessoal" aria-describedby="sala-erro">
+        <button class="btn block" id="sala-pin-submit" type="button">Confirmar</button>
+        <div class="error center" id="sala-erro" role="alert"></div>
+      </div>
+
+      <div id="sala-form" class="hidden">
+        <p class="muted" id="sala-form-info"></p>
+        <label>Motivo</label>
+        <select id="sala-motivo"></select>
+        <label>Fechar às</label>
+        <select id="sala-fecho"></select>
+        <button class="btn block" id="sala-abrir" type="button">Abrir sala</button>
+        <button class="btn danger block hidden" id="sala-fechar" type="button">Fechar a sala agora</button>
+        <div class="error" id="sala-form-erro"></div>
+      </div>
+
+      <div id="sala-ok" class="hidden">
+        <div style="font-size:40px;text-align:center;margin:10px 0">✅</div>
+        <p class="center" id="sala-ok-msg"></p>
+        <p class="muted center" id="sala-ok-sub"></p>
+        <button class="btn secondary block" id="sala-voltar" type="button">Voltar</button>
+      </div>
     </div>
-    <p style="text-align:center;margin:14px 0 0"><a href="./" style="color:var(--ink-faint);font-size:13px;text-decoration:none">← Voltar à página inicial</a></p>
+    <p style="text-align:center;margin:18px 0 0"><a href="./" style="color:var(--ink-faint);font-size:13px;text-decoration:none">← Voltar à página inicial</a></p>
   </div>
 
   <div id="scr-done" class="card acc-teal center hidden">

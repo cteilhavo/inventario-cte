@@ -10,10 +10,10 @@
  *   - tipo: 'bugs' -> anuncia apenas "Resolução de bugs e problemas técnicos."
  *   - tipo: 'novidades' -> anuncia apenas as novas funções listadas em novidades[].
  */
-const CACHE_VERSAO = 'cte-inventario-v47';
+const CACHE_VERSAO = 'cte-inventario-v49';
 const CACHE = CACHE_VERSAO;
 const RELEASE_INFO = {
-  versao: 'v47',
+  versao: 'v49',
   tipo: 'bugs',
   novidades: []
 };
@@ -165,7 +165,7 @@ self.addEventListener('fetch', function (evento) {
   if (url.origin !== self.location.origin) return;
 
   if (pedido.mode === 'navigate') {
-    // Rotas ?cab=, ?pc=, ?sala=, ?prof=1, ?scan=1 partilham o mesmo index.html em cache.
+    // Rotas ?cab=, ?pc=, ?sala=, ?mob=, ?prof=1, ?scan=1 partilham o mesmo index.html em cache.
     var ehDocSecundario = /\/(privacidade|termos)\.html$/i.test(url.pathname);
     var cacheKey = ehDocSecundario ? pedido : './index.html';
     evento.respondWith(

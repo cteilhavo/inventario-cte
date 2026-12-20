@@ -198,6 +198,7 @@ table, .home-tile .n, .cnt, .vbar .val, .hrow .hval, .pin-pill, input[inputmode=
 }
 .badge.cat{background:var(--ok-dim); color:var(--ok)}
 .badge.low{background:var(--danger-dim); color:var(--danger)}
+.badge.mob-razoavel{background:var(--amber-dim); color:var(--amber)}
 .badge.off{background:var(--surface-2); color:var(--ink-faint)}
 .cab-badge{
   border-radius:var(--radius-sm);
