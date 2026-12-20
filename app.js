@@ -1479,56 +1479,22 @@ function logoutKiosk(autoClosed){
 }
 
 var KIOSK_IDLE_MS = 45000;
-var kioskIdleInterval = null;
-var kioskIdleDeadline = 0;
+var kioskIdleTimer = null;
 var kioskIdleTouchAt = 0;
-function fmtKioskCountdown_(sec){
-  var s = Math.max(0, Math.ceil(sec));
-  var m = Math.floor(s / 60), r = s % 60;
-  return (m < 10 ? '0' : '') + m + ':' + (r < 10 ? '0' : '') + r;
-}
-function updateKioskIdleUi_(){
-  var pill = document.getElementById('kiosk-idle-pill');
-  var txt = document.getElementById('kiosk-idle-timer');
-  var scr = document.getElementById('scr-kiosk');
-  if (!scr || scr.classList.contains('hidden') || !kioskState.token){
-    clearAutoLogout();
-    return;
-  }
-  var remMs = kioskIdleDeadline - Date.now();
-  if (remMs <= 0){
-    logoutKiosk(true);
-    return;
-  }
-  var remSec = Math.ceil(remMs / 1000);
-  if (pill){
-    pill.classList.remove('hidden');
-    pill.classList.toggle('is-warn', remSec <= 15);
-  }
-  if (txt){
-    txt.textContent = (remSec <= 15 ? '⚠️ Fecha em ' : '⏱ Fecha em ') + fmtKioskCountdown_(remSec);
-  }
-}
 function resetAutoLogout(){
   if (!kioskState.token) return;
-  kioskIdleDeadline = Date.now() + KIOSK_IDLE_MS;
   kioskIdleTouchAt = Date.now();
-  updateKioskIdleUi_();
-  if (!kioskIdleInterval){
-    kioskIdleInterval = setInterval(updateKioskIdleUi_, 500);
-  }
+  clearAutoLogout();
+  kioskIdleTimer = setTimeout(function(){
+    var scr = document.getElementById('scr-kiosk');
+    if (scr && !scr.classList.contains('hidden') && kioskState.token){
+      logoutKiosk(true);
+    }
+  }, KIOSK_IDLE_MS);
 }
 function clearAutoLogout(){
-  if (kioskIdleInterval){ clearInterval(kioskIdleInterval); kioskIdleInterval = null; }
-  kioskIdleDeadline = 0;
-  var pill = document.getElementById('kiosk-idle-pill');
-  if (pill){ pill.classList.add('hidden'); pill.classList.remove('is-warn'); }
+  if (kioskIdleTimer){ clearTimeout(kioskIdleTimer); kioskIdleTimer = null; }
 }
-var keepBtn = document.getElementById('kiosk-idle-keep');
-if (keepBtn) keepBtn.addEventListener('click', function(e){
-  e.stopPropagation();
-  resetAutoLogout();
-});
 ['click','touchstart','keydown','input','change'].forEach(function(evt){
   document.addEventListener(evt, function(){
     var scr = document.getElementById('scr-kiosk');
