@@ -10,13 +10,13 @@
  *   - tipo: 'bugs' -> anuncia apenas "Resolução de bugs e problemas técnicos."
  *   - tipo: 'novidades' -> anuncia apenas as novas funções listadas em novidades[].
  */
-const CACHE_VERSAO = 'cte-inventario-v84';
+const CACHE_VERSAO = 'cte-inventario-v85';
 const CACHE = CACHE_VERSAO;
 const RELEASE_INFO = {
-  versao: 'v84',
+  versao: 'v85',
   tipo: 'bugs',
   novidades: [
-    'Reforço de proteção no servidor, na pré-visualização de emails e nas ligações externas.'
+    'Atualização dos ícones e favicons para a nova cor azul CTE (#2C6AE5).'
   ]
 };
 
