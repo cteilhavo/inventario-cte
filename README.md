@@ -7,10 +7,10 @@
 **Sistema interno de gestão de material, salas, computadores, mobiliário e reservas**  
 Centro Tecnológico Especializado · Escola Secundária Dr. João Carlos Celestino Gomes · AgEÍlhavo
 
-![Frontend](https://img.shields.io/badge/Frontend-HTML%20%C2%B7%20CSS%20%C2%B7%20JS-1D4ED8?style=flat-square)
+![Frontend](https://img.shields.io/badge/Frontend-HTML%20%C2%B7%20CSS%20%C2%B7%20JS-2C6AE5?style=flat-square)
 ![PWA](https://img.shields.io/badge/PWA-Offline%20Ready-047857?style=flat-square)
-![Cache](https://img.shields.io/badge/Service%20Worker-v63-0F172A?style=flat-square)
-![Backend](https://img.shields.io/badge/Backend-Google%20Apps%20Script-1D4ED8?style=flat-square)
+![Cache](https://img.shields.io/badge/Service%20Worker-v77-0F172A?style=flat-square)
+![Backend](https://img.shields.io/badge/Backend-Google%20Apps%20Script-2C6AE5?style=flat-square)
 ![CODE_REV](https://img.shields.io/badge/CODE__REV-2026--12--20--a-475569?style=flat-square)
 
 </div>
@@ -59,7 +59,7 @@ O **Inventário CTE** foi pensado para tornar o dia a dia nos laboratórios tecn
 ├── app.js              # Lógica do frontend, cache local, rotas QR e comunicação com a API
 ├── icons.js            # Ícones vetoriais internos
 ├── config.js           # Endereço da API publicada (Google Apps Script /exec)
-├── sw.js               # Service Worker (cache v63, stale-while-revalidate e aviso de atualizações)
+├── sw.js               # Service Worker (cache v68, stale-while-revalidate e aviso de atualizações)
 ├── server.js           # Servidor Express local com compressão gzip e cabeçalhos de cache
 ├── qrlib.js / jsqr.js  # Geração (admin) e leitura local de códigos QR
 ├── verify.js           # Verificação automática de versões e assets do precache

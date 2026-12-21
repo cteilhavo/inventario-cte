@@ -1,0 +1,10 @@
+{
+  "name": "Inventário CTE",
+  "description": "Sistema interno de gestão de material, salas, computadores, mobiliário e reservas do CTE — Escola Secundária Dr. João Carlos Celestino Gomes · AgEÍlhavo",
+  "requestFramePermissions": [
+    "camera"
+  ],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

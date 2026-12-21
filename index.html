@@ -4,7 +4,7 @@
 <base target="_top">
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<script>(function(){var t="light";try{t=localStorage.getItem("cte-theme")||(window.matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light");}catch(e){}document.documentElement.setAttribute("data-theme",t==="dark"?"dark":"light");})();</script>
+<script>(function(){var d=document.documentElement,t="light";try{t=localStorage.getItem("cte-theme")||(window.matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light");}catch(e){}d.setAttribute("data-theme",t==="dark"?"dark":"light");try{var rm=window.matchMedia&&window.matchMedia("(prefers-reduced-motion: reduce)").matches,c=navigator.connection||navigator.mozConnection||navigator.webkitConnection,sd=!!(c&&c.saveData),et=c&&c.effectiveType,sn=et==="slow-2g"||et==="2g",mem=navigator.deviceMemory,cpu=navigator.hardwareConcurrency,low=(typeof mem==="number"&&mem<=2)||(typeof cpu==="number"&&cpu<=2);d.setAttribute("data-motion",rm?"reduced":((sd||sn||low)?"lite":"full"));var coarse=window.matchMedia&&window.matchMedia("(pointer: coarse)").matches,fine=window.matchMedia&&window.matchMedia("(hover: hover) and (pointer: fine)").matches;d.setAttribute("data-input",coarse&&!fine?"touch":"pointer");}catch(e){d.setAttribute("data-motion","full");d.setAttribute("data-input","pointer");}})();</script>
 <title>Inventário CTE – Material, Salas e Equipamentos</title>
 <meta name="description" content="Sistema interno do CTE (AgEÍlhavo) para requisitar e devolver material, reservar equipamentos e registar a utilização das salas por código QR e PIN.">
 <meta property="og:type" content="website">
@@ -62,7 +62,7 @@
   "description": "Sistema interno do Centro Tecnológico Especializado (AgEÍlhavo) para requisitar e devolver material, reservar equipamentos e registar a utilização das salas por código QR e PIN."
 }
 </script>
-<meta name="theme-color" content="#1D4ED8">
+<meta name="theme-color" content="#2C6AE5">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
@@ -82,7 +82,7 @@
     --bg:#F4F4F1; --surface:#FFFFFF; --surface-2:#F0F0EC; --surface-hover:#E8E8E2;
     --border:#E0DFD8; --border-strong:#C6C5BC;
     --ink:#1D2433; --ink-soft:#434B5E; --ink-faint:#5E6574;
-    --mint:#1F3A93; --mint-dim:#DDE4F7; --mint-ink:#FFFFFF;
+    --mint:#2C6AE5; --mint-dim:#EBF1FD; --mint-ink:#FFFFFF;
     --amber:#E2A91F; --amber-dim:#FBF0D0;
     --danger:#B3341E; --danger-dim:#FBE3DC; --danger-ink:#FFFFFF;
     --cnt:#D7F0E3; --cnt-ink:#0B5C3A;
@@ -94,7 +94,7 @@
     --bg:#0E1322; --surface:#151C33; --surface-2:#1C2542; --surface-hover:#243055;
     --border:#2A3560; --border-strong:#3C4A82;
     --ink:#E9EDF9; --ink-soft:#B6BFDD; --ink-faint:#8F9AC4;
-    --mint:#8FA6FF; --mint-dim:#25305C; --mint-ink:#0B1230;
+    --mint:#2C6AE5; --mint-dim:#25305C; --mint-ink:#FFFFFF;
     --amber:#E6B440; --amber-dim:#3A3015;
     --danger:#FF9783; --danger-dim:#43201C; --danger-ink:#2B0E09;
     --cnt:#16392C; --cnt-ink:#8FE3B8;
@@ -763,6 +763,9 @@
   <main class="lp-main">
     <div id="lp-offline-banner" class="lp-offline-banner hidden" role="status" aria-live="polite">
       <div class="lp-offline-copy">
+        <span class="hexi-avatar lp-offline-hexi" data-hexi-poke data-mood="alert" aria-hidden="true">
+          <svg viewBox="0 0 512 512" shape-rendering="geometricPrecision" focusable="false"><g class="hexi-inner"><path class="hexi-body" fill="#2C6AE5" stroke="#1E4DB8" stroke-opacity="0.32" stroke-width="4" d="M240 38 Q256 28 272 38 L446 138 Q462 148 462 166 L462 346 Q462 364 446 374 L272 474 Q256 484 240 474 L66 374 Q50 364 50 346 L50 166 Q50 148 66 138 Z"/><path class="hexi-sheen" fill="none" stroke="#FFFFFF" stroke-opacity="0.32" stroke-width="11" stroke-linecap="round" d="M104 150 L242 70 Q256 62 270 70 L408 150"/><rect class="hexi-visor-bg" fill="#060E29" stroke="#FFFFFF" stroke-opacity="0.16" stroke-width="5" x="110" y="182" width="292" height="106" rx="53"/><path class="hexi-visor-glint" fill="none" stroke="#FFFFFF" stroke-opacity="0.14" stroke-width="7" stroke-linecap="round" d="M168 197 H344"/><g class="hexi-eye-group"><rect class="hexi-eye" fill="#FBBF24" x="150" y="203" width="64" height="64" rx="18"/><circle class="hexi-eye-glint" fill="#FEF3C7" cx="171" cy="223" r="9"/></g><rect class="hexi-wink" fill="#FFFFFF" x="280" y="220" width="80" height="30" rx="15"/><path class="hexi-smile" fill="none" stroke="#FFFFFF" stroke-width="24" stroke-linecap="round" d="M214 334 A44 44 0 0 0 298 334"/></g></svg>
+        </span>
         <span class="lp-offline-badge">Sem ligação</span>
         <div>
           <b>Estás sem ligação à internet.</b>
@@ -784,6 +787,16 @@
           <a class="btn secondary lp-btn-secondary" href="./?prof=1" data-requires-online="Área do professor"><span>Área do professor</span><span class="offline-chip hidden" data-offline-chip>Sem ligação</span></a>
         </div>
         <p class="lp-note">Alunos: digitalizem o código QR colado na valência ou no computador aqui mesmo ou com a câmara do telemóvel.</p>
+        <div class="lp-hexi-bar" id="lp-hexi-bar" role="status" aria-live="polite">
+          <span class="hexi-avatar" data-hexi-poke data-mood="welcome" aria-hidden="true">
+            <svg viewBox="0 0 512 512" shape-rendering="geometricPrecision" focusable="false"><g class="hexi-inner"><path class="hexi-body" fill="#2C6AE5" stroke="#1E4DB8" stroke-opacity="0.32" stroke-width="4" d="M240 38 Q256 28 272 38 L446 138 Q462 148 462 166 L462 346 Q462 364 446 374 L272 474 Q256 484 240 474 L66 374 Q50 364 50 346 L50 166 Q50 148 66 138 Z"/><path class="hexi-sheen" fill="none" stroke="#FFFFFF" stroke-opacity="0.32" stroke-width="11" stroke-linecap="round" d="M104 150 L242 70 Q256 62 270 70 L408 150"/><rect class="hexi-visor-bg" fill="#060E29" stroke="#FFFFFF" stroke-opacity="0.16" stroke-width="5" x="110" y="182" width="292" height="106" rx="53"/><path class="hexi-visor-glint" fill="none" stroke="#FFFFFF" stroke-opacity="0.14" stroke-width="7" stroke-linecap="round" d="M168 197 H344"/><g class="hexi-eye-group"><rect class="hexi-eye" fill="#FBBF24" x="150" y="203" width="64" height="64" rx="18"/><circle class="hexi-eye-glint" fill="#FEF3C7" cx="171" cy="223" r="9"/></g><rect class="hexi-wink" fill="#FFFFFF" x="280" y="220" width="80" height="30" rx="15"/><path class="hexi-smile" fill="none" stroke="#FFFFFF" stroke-width="24" stroke-linecap="round" d="M214 334 A44 44 0 0 0 298 334"/></g></svg>
+          </span>
+          <div class="lp-hexi-copy">
+            <strong id="lp-hexi-title">Olá! Sou o Hexi.</strong>
+            <span id="lp-hexi-sub">Tudo pronto para requisitar ou devolver material num instante.</span>
+          </div>
+          <button class="hexi-bar-btn" id="lp-hexi-intro-btn" type="button" title="Conhecer o Hexi">Quem é?</button>
+        </div>
       </div>
       <div class="lp-hero-media">
         <img src="src/assets/images/cte_workshop_lab_1797694912824.jpg" alt="Bancada do laboratório tecnológico do CTE com impressora 3D e componentes eletrónicos" width="896" height="1200" fetchpriority="high" decoding="async" referrerpolicy="no-referrer">
@@ -922,6 +935,11 @@
         </header>
 
         <div id="scr-loading" class="card center">
+    <div class="hexi-loading-emblem">
+      <span class="hexi-avatar" data-mood="idle" aria-hidden="true">
+        <svg viewBox="0 0 512 512" shape-rendering="geometricPrecision" focusable="false"><g class="hexi-inner"><path class="hexi-body" fill="#2C6AE5" stroke="#1E4DB8" stroke-opacity="0.32" stroke-width="4" d="M240 38 Q256 28 272 38 L446 138 Q462 148 462 166 L462 346 Q462 364 446 374 L272 474 Q256 484 240 474 L66 374 Q50 364 50 346 L50 166 Q50 148 66 138 Z"/><path class="hexi-sheen" fill="none" stroke="#FFFFFF" stroke-opacity="0.32" stroke-width="11" stroke-linecap="round" d="M104 150 L242 70 Q256 62 270 70 L408 150"/><rect class="hexi-visor-bg" fill="#060E29" stroke="#FFFFFF" stroke-opacity="0.16" stroke-width="5" x="110" y="182" width="292" height="106" rx="53"/><path class="hexi-visor-glint" fill="none" stroke="#FFFFFF" stroke-opacity="0.14" stroke-width="7" stroke-linecap="round" d="M168 197 H344"/><g class="hexi-eye-group"><rect class="hexi-eye" fill="#FBBF24" x="150" y="203" width="64" height="64" rx="18"/><circle class="hexi-eye-glint" fill="#FEF3C7" cx="171" cy="223" r="9"/></g><rect class="hexi-wink" fill="#FFFFFF" x="280" y="220" width="80" height="30" rx="15"/><path class="hexi-smile" fill="none" stroke="#FFFFFF" stroke-width="24" stroke-linecap="round" d="M214 334 A44 44 0 0 0 298 334"/></g></svg>
+      </span>
+    </div>
     <div class="spinner"></div>
     <p class="muted">A carregar…</p>
   </div>
@@ -929,7 +947,12 @@
   <div id="scr-picker" class="card hidden">
     <span class="tag">quiosque</span>
     <h1 class="small">Escolher valência</h1>
-    <p class="muted" id="picker-offline-note">Normalmente chegas aqui digitalizando o QR colado na valência. Podes também escolher manualmente:</p>
+    <div class="hexi-mini-bar" id="picker-hexi-mini">
+      <span class="hexi-avatar" data-hexi-poke data-mood="attentive" aria-hidden="true">
+        <svg viewBox="0 0 512 512" shape-rendering="geometricPrecision" focusable="false"><g class="hexi-inner"><path class="hexi-body" fill="#2C6AE5" stroke="#1E4DB8" stroke-opacity="0.32" stroke-width="4" d="M240 38 Q256 28 272 38 L446 138 Q462 148 462 166 L462 346 Q462 364 446 374 L272 474 Q256 484 240 474 L66 374 Q50 364 50 346 L50 166 Q50 148 66 138 Z"/><path class="hexi-sheen" fill="none" stroke="#FFFFFF" stroke-opacity="0.32" stroke-width="11" stroke-linecap="round" d="M104 150 L242 70 Q256 62 270 70 L408 150"/><rect class="hexi-visor-bg" fill="#060E29" stroke="#FFFFFF" stroke-opacity="0.16" stroke-width="5" x="110" y="182" width="292" height="106" rx="53"/><path class="hexi-visor-glint" fill="none" stroke="#FFFFFF" stroke-opacity="0.14" stroke-width="7" stroke-linecap="round" d="M168 197 H344"/><g class="hexi-eye-group"><rect class="hexi-eye" fill="#FBBF24" x="150" y="203" width="64" height="64" rx="18"/><circle class="hexi-eye-glint" fill="#FEF3C7" cx="171" cy="223" r="9"/></g><rect class="hexi-wink" fill="#FFFFFF" x="280" y="220" width="80" height="30" rx="15"/><path class="hexi-smile" fill="none" stroke="#FFFFFF" stroke-width="24" stroke-linecap="round" d="M214 334 A44 44 0 0 0 298 334"/></g></svg>
+      </span>
+      <p id="picker-offline-note">Normalmente chegas aqui digitalizando o QR colado na valência. Podes também escolher manualmente:</p>
+    </div>
     <label for="picker-search">Valência / estação</label>
     <input type="text" id="picker-search" placeholder="🔍 Pesquisar valência…" autocomplete="off" aria-label="Pesquisar valência">
     <select id="picker-select" style="margin-top:8px"></select>
@@ -942,6 +965,12 @@
     <span class="tag">identificação</span>
     <h1>Quem és tu?</h1>
     <p class="subtitle" id="pin-cabinet-label">—</p>
+    <div class="hexi-mini-bar" id="pin-hexi-mini">
+      <span class="hexi-avatar" data-hexi-poke data-mood="welcome" aria-hidden="true">
+        <svg viewBox="0 0 512 512" shape-rendering="geometricPrecision" focusable="false"><g class="hexi-inner"><path class="hexi-body" fill="#2C6AE5" stroke="#1E4DB8" stroke-opacity="0.32" stroke-width="4" d="M240 38 Q256 28 272 38 L446 138 Q462 148 462 166 L462 346 Q462 364 446 374 L272 474 Q256 484 240 474 L66 374 Q50 364 50 346 L50 166 Q50 148 66 138 Z"/><path class="hexi-sheen" fill="none" stroke="#FFFFFF" stroke-opacity="0.32" stroke-width="11" stroke-linecap="round" d="M104 150 L242 70 Q256 62 270 70 L408 150"/><rect class="hexi-visor-bg" fill="#060E29" stroke="#FFFFFF" stroke-opacity="0.16" stroke-width="5" x="110" y="182" width="292" height="106" rx="53"/><path class="hexi-visor-glint" fill="none" stroke="#FFFFFF" stroke-opacity="0.14" stroke-width="7" stroke-linecap="round" d="M168 197 H344"/><g class="hexi-eye-group"><rect class="hexi-eye" fill="#FBBF24" x="150" y="203" width="64" height="64" rx="18"/><circle class="hexi-eye-glint" fill="#FEF3C7" cx="171" cy="223" r="9"/></g><rect class="hexi-wink" fill="#FFFFFF" x="280" y="220" width="80" height="30" rx="15"/><path class="hexi-smile" fill="none" stroke="#FFFFFF" stroke-width="24" stroke-linecap="round" d="M214 334 A44 44 0 0 0 298 334"/></g></svg>
+      </span>
+      <p id="pin-hexi-text">Introduz o teu PIN — o Hexi já está a preparar o quiosque.</p>
+    </div>
     <label for="pin-input">PIN</label>
     <input type="password" id="pin-input" inputmode="numeric" pattern="[0-9]*" autocomplete="off" maxlength="8" placeholder="Introduz o teu PIN" aria-label="PIN pessoal" aria-describedby="pin-error">
     <button class="btn block" id="pin-submit" type="button">Confirmar</button>
@@ -952,7 +981,12 @@
 
   <div id="scr-cab-off" class="card hidden">
     <span class="tag">quiosque</span>
-    <h1 class="small">Valência indisponível</h1>
+    <div class="hexi-caboff-head">
+      <span class="hexi-avatar" data-hexi-poke data-mood="empty" aria-hidden="true">
+        <svg viewBox="0 0 512 512" shape-rendering="geometricPrecision" focusable="false"><g class="hexi-inner"><path class="hexi-body" fill="#2C6AE5" stroke="#1E4DB8" stroke-opacity="0.32" stroke-width="4" d="M240 38 Q256 28 272 38 L446 138 Q462 148 462 166 L462 346 Q462 364 446 374 L272 474 Q256 484 240 474 L66 374 Q50 364 50 346 L50 166 Q50 148 66 138 Z"/><path class="hexi-sheen" fill="none" stroke="#FFFFFF" stroke-opacity="0.32" stroke-width="11" stroke-linecap="round" d="M104 150 L242 70 Q256 62 270 70 L408 150"/><rect class="hexi-visor-bg" fill="#060E29" stroke="#FFFFFF" stroke-opacity="0.16" stroke-width="5" x="110" y="182" width="292" height="106" rx="53"/><path class="hexi-visor-glint" fill="none" stroke="#FFFFFF" stroke-opacity="0.14" stroke-width="7" stroke-linecap="round" d="M168 197 H344"/><g class="hexi-eye-group"><rect class="hexi-eye" fill="#FBBF24" x="150" y="203" width="64" height="64" rx="18"/><circle class="hexi-eye-glint" fill="#FEF3C7" cx="171" cy="223" r="9"/></g><rect class="hexi-wink" fill="#FFFFFF" x="280" y="220" width="80" height="30" rx="15"/><path class="hexi-smile" fill="none" stroke="#FFFFFF" stroke-width="24" stroke-linecap="round" d="M214 334 A44 44 0 0 0 298 334"/></g></svg>
+      </span>
+      <h1 class="small" style="margin:0">Valência indisponível</h1>
+    </div>
     <p class="muted">Esta valência está desativada (ou já não existe) e por isso não pode ser usada neste momento.</p>
     <p class="muted">Se precisas de material desta valência, fala com o responsável do CTE.</p>
     <p class="muted"><b>Já tens material desta valência para devolver?</b> Podes fazê-lo aqui, mesmo com a valência desativada.</p>
@@ -966,7 +1000,19 @@
       <span class="tag" id="kiosk-tag">valência</span>
     </div>
     <h1 class="small" id="kiosk-cabinet-name">—</h1>
-    <p class="muted" id="kiosk-user-line">—</p>
+    <p class="muted hidden" id="kiosk-user-line">—</p>
+    <div class="hexi-greet-card" id="kiosk-hexi-card" data-tone="info" role="status" aria-live="polite">
+      <div class="hexi-greet-top">
+        <span class="hexi-avatar" id="kiosk-hexi-avatar" data-hexi-poke data-mood="welcome" aria-hidden="true">
+          <svg viewBox="0 0 512 512" shape-rendering="geometricPrecision" focusable="false"><g class="hexi-inner"><path class="hexi-body" fill="#2C6AE5" stroke="#1E4DB8" stroke-opacity="0.32" stroke-width="4" d="M240 38 Q256 28 272 38 L446 138 Q462 148 462 166 L462 346 Q462 364 446 374 L272 474 Q256 484 240 474 L66 374 Q50 364 50 346 L50 166 Q50 148 66 138 Z"/><path class="hexi-sheen" fill="none" stroke="#FFFFFF" stroke-opacity="0.32" stroke-width="11" stroke-linecap="round" d="M104 150 L242 70 Q256 62 270 70 L408 150"/><rect class="hexi-visor-bg" fill="#060E29" stroke="#FFFFFF" stroke-opacity="0.16" stroke-width="5" x="110" y="182" width="292" height="106" rx="53"/><path class="hexi-visor-glint" fill="none" stroke="#FFFFFF" stroke-opacity="0.14" stroke-width="7" stroke-linecap="round" d="M168 197 H344"/><g class="hexi-eye-group"><rect class="hexi-eye" fill="#FBBF24" x="150" y="203" width="64" height="64" rx="18"/><circle class="hexi-eye-glint" fill="#FEF3C7" cx="171" cy="223" r="9"/></g><rect class="hexi-wink" fill="#FFFFFF" x="280" y="220" width="80" height="30" rx="15"/><path class="hexi-smile" fill="none" stroke="#FFFFFF" stroke-width="24" stroke-linecap="round" d="M214 334 A44 44 0 0 0 298 334"/></g></svg>
+        </span>
+        <div class="hexi-greet-text">
+          <p class="hexi-greet-title" id="kiosk-hexi-title">Olá!</p>
+          <p class="hexi-greet-sub" id="kiosk-hexi-sub">Escolhe o que queres fazer nesta valência.</p>
+        </div>
+      </div>
+      <div class="hexi-chips" id="kiosk-hexi-chips"></div>
+    </div>
 
     <div id="kiosk-choice">
       <div id="kiosk-overdue-alert" class="kiosk-overdue-box hidden" role="alert"></div>
@@ -1001,6 +1047,12 @@
     <span class="tag">posto de trabalho</span>
     <h1 class="small" id="pc-nome">—</h1>
     <p class="muted" id="pc-sala-nome">—</p>
+    <div class="hexi-mini-bar" id="pc-hexi-mini">
+      <span class="hexi-avatar" id="pc-hexi-avatar" data-hexi-poke data-mood="attentive" aria-hidden="true">
+        <svg viewBox="0 0 512 512" shape-rendering="geometricPrecision" focusable="false"><g class="hexi-inner"><path class="hexi-body" fill="#2C6AE5" stroke="#1E4DB8" stroke-opacity="0.32" stroke-width="4" d="M240 38 Q256 28 272 38 L446 138 Q462 148 462 166 L462 346 Q462 364 446 374 L272 474 Q256 484 240 474 L66 374 Q50 364 50 346 L50 166 Q50 148 66 138 Z"/><path class="hexi-sheen" fill="none" stroke="#FFFFFF" stroke-opacity="0.32" stroke-width="11" stroke-linecap="round" d="M104 150 L242 70 Q256 62 270 70 L408 150"/><rect class="hexi-visor-bg" fill="#060E29" stroke="#FFFFFF" stroke-opacity="0.16" stroke-width="5" x="110" y="182" width="292" height="106" rx="53"/><path class="hexi-visor-glint" fill="none" stroke="#FFFFFF" stroke-opacity="0.14" stroke-width="7" stroke-linecap="round" d="M168 197 H344"/><g class="hexi-eye-group"><rect class="hexi-eye" fill="#FBBF24" x="150" y="203" width="64" height="64" rx="18"/><circle class="hexi-eye-glint" fill="#FEF3C7" cx="171" cy="223" r="9"/></g><rect class="hexi-wink" fill="#FFFFFF" x="280" y="220" width="80" height="30" rx="15"/><path class="hexi-smile" fill="none" stroke="#FFFFFF" stroke-width="24" stroke-linecap="round" d="M214 334 A44 44 0 0 0 298 334"/></g></svg>
+      </span>
+      <p id="pc-hexi-text">Regista aqui a tua utilização deste computador.</p>
+    </div>
     <div id="pc-estado" class="notice"></div>
 
     <div id="pc-pin-bloco">
@@ -1030,7 +1082,11 @@
     </div>
 
     <div id="pc-ok" class="hidden">
-      <div style="font-size:40px; text-align:center; margin:10px 0">✅</div>
+      <div class="hexi-ok-hero">
+        <span class="hexi-avatar" id="pc-ok-hexi" data-hexi-poke data-mood="happy" aria-hidden="true">
+          <svg viewBox="0 0 512 512" shape-rendering="geometricPrecision" focusable="false"><g class="hexi-inner"><path class="hexi-body" fill="#2C6AE5" stroke="#1E4DB8" stroke-opacity="0.32" stroke-width="4" d="M240 38 Q256 28 272 38 L446 138 Q462 148 462 166 L462 346 Q462 364 446 374 L272 474 Q256 484 240 474 L66 374 Q50 364 50 346 L50 166 Q50 148 66 138 Z"/><path class="hexi-sheen" fill="none" stroke="#FFFFFF" stroke-opacity="0.32" stroke-width="11" stroke-linecap="round" d="M104 150 L242 70 Q256 62 270 70 L408 150"/><rect class="hexi-visor-bg" fill="#060E29" stroke="#FFFFFF" stroke-opacity="0.16" stroke-width="5" x="110" y="182" width="292" height="106" rx="53"/><path class="hexi-visor-glint" fill="none" stroke="#FFFFFF" stroke-opacity="0.14" stroke-width="7" stroke-linecap="round" d="M168 197 H344"/><g class="hexi-eye-group"><rect class="hexi-eye" fill="#FBBF24" x="150" y="203" width="64" height="64" rx="18"/><circle class="hexi-eye-glint" fill="#FEF3C7" cx="171" cy="223" r="9"/></g><rect class="hexi-wink" fill="#FFFFFF" x="280" y="220" width="80" height="30" rx="15"/><path class="hexi-smile" fill="none" stroke="#FFFFFF" stroke-width="24" stroke-linecap="round" d="M214 334 A44 44 0 0 0 298 334"/></g></svg>
+        </span>
+      </div>
       <p class="center" id="pc-ok-msg"></p>
       <p class="muted center" id="pc-ok-sub"></p>
       <button class="btn secondary block" id="pc-terminar" type="button">Terminar sessão</button>
@@ -1042,6 +1098,12 @@
   <div id="scr-sala" class="card acc-amber hidden">
     <span class="tag" id="sala-tag">mobiliário da sala</span>
     <h1 class="small" id="sala-nome">—</h1>
+    <div class="hexi-mini-bar" id="sala-hexi-mini">
+      <span class="hexi-avatar" id="sala-hexi-avatar" data-hexi-poke data-mood="attentive" aria-hidden="true">
+        <svg viewBox="0 0 512 512" shape-rendering="geometricPrecision" focusable="false"><g class="hexi-inner"><path class="hexi-body" fill="#2C6AE5" stroke="#1E4DB8" stroke-opacity="0.32" stroke-width="4" d="M240 38 Q256 28 272 38 L446 138 Q462 148 462 166 L462 346 Q462 364 446 374 L272 474 Q256 484 240 474 L66 374 Q50 364 50 346 L50 166 Q50 148 66 138 Z"/><path class="hexi-sheen" fill="none" stroke="#FFFFFF" stroke-opacity="0.32" stroke-width="11" stroke-linecap="round" d="M104 150 L242 70 Q256 62 270 70 L408 150"/><rect class="hexi-visor-bg" fill="#060E29" stroke="#FFFFFF" stroke-opacity="0.16" stroke-width="5" x="110" y="182" width="292" height="106" rx="53"/><path class="hexi-visor-glint" fill="none" stroke="#FFFFFF" stroke-opacity="0.14" stroke-width="7" stroke-linecap="round" d="M168 197 H344"/><g class="hexi-eye-group"><rect class="hexi-eye" fill="#FBBF24" x="150" y="203" width="64" height="64" rx="18"/><circle class="hexi-eye-glint" fill="#FEF3C7" cx="171" cy="223" r="9"/></g><rect class="hexi-wink" fill="#FFFFFF" x="280" y="220" width="80" height="30" rx="15"/><path class="hexi-smile" fill="none" stroke="#FFFFFF" stroke-width="24" stroke-linecap="round" d="M214 334 A44 44 0 0 0 298 334"/></g></svg>
+      </span>
+      <p id="sala-hexi-text">Acompanha aqui os postos e o estado desta sala.</p>
+    </div>
 
     <div id="sala-view-mob" style="margin-top:12px">
       <p class="muted" id="sala-mob-sub" style="margin:0 0 10px;font-size:13.5px"></p>
@@ -1059,7 +1121,7 @@
 
       <div id="sala-sessoes" class="hidden">
         <p id="sala-sessoes-titulo">Computadores em uso</p>
-        <div class="table-wrap">
+        <div class="table-wrap" id="sala-table-wrap">
           <table id="sala-sessoes-tabela">
             <thead><tr><th>Computador</th><th>Aluno</th><th>Desde</th><th>Até</th></tr></thead>
             <tbody></tbody>
@@ -1086,7 +1148,11 @@
       </div>
 
       <div id="sala-ok" class="hidden">
-        <div style="font-size:40px;text-align:center;margin:10px 0">✅</div>
+        <div class="hexi-ok-hero">
+          <span class="hexi-avatar" id="sala-ok-hexi" data-hexi-poke data-mood="happy" aria-hidden="true">
+            <svg viewBox="0 0 512 512" shape-rendering="geometricPrecision" focusable="false"><g class="hexi-inner"><path class="hexi-body" fill="#2C6AE5" stroke="#1E4DB8" stroke-opacity="0.32" stroke-width="4" d="M240 38 Q256 28 272 38 L446 138 Q462 148 462 166 L462 346 Q462 364 446 374 L272 474 Q256 484 240 474 L66 374 Q50 364 50 346 L50 166 Q50 148 66 138 Z"/><path class="hexi-sheen" fill="none" stroke="#FFFFFF" stroke-opacity="0.32" stroke-width="11" stroke-linecap="round" d="M104 150 L242 70 Q256 62 270 70 L408 150"/><rect class="hexi-visor-bg" fill="#060E29" stroke="#FFFFFF" stroke-opacity="0.16" stroke-width="5" x="110" y="182" width="292" height="106" rx="53"/><path class="hexi-visor-glint" fill="none" stroke="#FFFFFF" stroke-opacity="0.14" stroke-width="7" stroke-linecap="round" d="M168 197 H344"/><g class="hexi-eye-group"><rect class="hexi-eye" fill="#FBBF24" x="150" y="203" width="64" height="64" rx="18"/><circle class="hexi-eye-glint" fill="#FEF3C7" cx="171" cy="223" r="9"/></g><rect class="hexi-wink" fill="#FFFFFF" x="280" y="220" width="80" height="30" rx="15"/><path class="hexi-smile" fill="none" stroke="#FFFFFF" stroke-width="24" stroke-linecap="round" d="M214 334 A44 44 0 0 0 298 334"/></g></svg>
+          </span>
+        </div>
         <p class="center" id="sala-ok-msg"></p>
         <p class="muted center" id="sala-ok-sub"></p>
         <button class="btn secondary block" id="sala-voltar" type="button">Voltar</button>
@@ -1097,7 +1163,21 @@
 
   <div id="scr-done" class="card acc-teal center hidden">
     <span class="tag">registado</span>
-    <div style="font-size:40px; margin:10px 0">✅</div>
+    <div class="hexi-done-wrap" id="hexi-done-wrap">
+      <svg class="hexi-faceid-ring" viewBox="0 0 112 112" aria-hidden="true" focusable="false">
+        <circle class="hexi-ring-track" cx="56" cy="56" r="50" fill="none" stroke-width="3.5"/>
+        <circle class="hexi-ring-arc" cx="56" cy="56" r="50" fill="none" stroke-width="4" stroke-linecap="round"/>
+      </svg>
+      <span class="hexi-avatar" id="done-hexi-avatar" data-hexi-poke data-mood="happy" aria-hidden="true">
+        <svg viewBox="0 0 512 512" shape-rendering="geometricPrecision" focusable="false"><g class="hexi-inner"><path class="hexi-body" fill="#2C6AE5" stroke="#1E4DB8" stroke-opacity="0.32" stroke-width="4" d="M240 38 Q256 28 272 38 L446 138 Q462 148 462 166 L462 346 Q462 364 446 374 L272 474 Q256 484 240 474 L66 374 Q50 364 50 346 L50 166 Q50 148 66 138 Z"/><path class="hexi-sheen" fill="none" stroke="#FFFFFF" stroke-opacity="0.32" stroke-width="11" stroke-linecap="round" d="M104 150 L242 70 Q256 62 270 70 L408 150"/><rect class="hexi-visor-bg" fill="#060E29" stroke="#FFFFFF" stroke-opacity="0.16" stroke-width="5" x="110" y="182" width="292" height="106" rx="53"/><path class="hexi-visor-glint" fill="none" stroke="#FFFFFF" stroke-opacity="0.14" stroke-width="7" stroke-linecap="round" d="M168 197 H344"/><g class="hexi-eye-group"><rect class="hexi-eye" fill="#FBBF24" x="150" y="203" width="64" height="64" rx="18"/><circle class="hexi-eye-glint" fill="#FEF3C7" cx="171" cy="223" r="9"/></g><rect class="hexi-wink" fill="#FFFFFF" x="280" y="220" width="80" height="30" rx="15"/><path class="hexi-smile" fill="none" stroke="#FFFFFF" stroke-width="24" stroke-linecap="round" d="M214 334 A44 44 0 0 0 298 334"/></g></svg>
+      </span>
+      <span class="hexi-faceid-badge" aria-hidden="true">
+        <svg viewBox="0 0 24 24" focusable="false">
+          <path class="hexi-check-path" d="M5.5 12.5 L10 17 L18.5 7.5" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+          <path class="hexi-warn-path" d="M12 6.8 L12 13.2 M12 16.8 L12 17.2" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"/>
+        </svg>
+      </span>
+    </div>
     <h1 class="small center" id="done-msg">Movimento registado.</h1>
     <p class="muted" id="done-sub"></p>
     <button class="btn block" id="done-continue" type="button">Fazer outro movimento</button>
@@ -1141,6 +1221,12 @@
           <span class="tag">Área do professor</span>
           <h1 class="small">Entrar com o teu PIN</h1>
           <p class="muted">Usa o mesmo PIN pessoal do quiosque. Esta área é só para professores.</p>
+          <div class="hexi-mini-bar">
+            <span class="hexi-avatar" data-hexi-poke data-mood="welcome" aria-hidden="true">
+              <svg viewBox="0 0 512 512" shape-rendering="geometricPrecision" focusable="false"><g class="hexi-inner"><path class="hexi-body" fill="#2C6AE5" stroke="#1E4DB8" stroke-opacity="0.32" stroke-width="4" d="M240 38 Q256 28 272 38 L446 138 Q462 148 462 166 L462 346 Q462 364 446 374 L272 474 Q256 484 240 474 L66 374 Q50 364 50 346 L50 166 Q50 148 66 138 Z"/><path class="hexi-sheen" fill="none" stroke="#FFFFFF" stroke-opacity="0.32" stroke-width="11" stroke-linecap="round" d="M104 150 L242 70 Q256 62 270 70 L408 150"/><rect class="hexi-visor-bg" fill="#060E29" stroke="#FFFFFF" stroke-opacity="0.16" stroke-width="5" x="110" y="182" width="292" height="106" rx="53"/><path class="hexi-visor-glint" fill="none" stroke="#FFFFFF" stroke-opacity="0.14" stroke-width="7" stroke-linecap="round" d="M168 197 H344"/><g class="hexi-eye-group"><rect class="hexi-eye" fill="#FBBF24" x="150" y="203" width="64" height="64" rx="18"/><circle class="hexi-eye-glint" fill="#FEF3C7" cx="171" cy="223" r="9"/></g><rect class="hexi-wink" fill="#FFFFFF" x="280" y="220" width="80" height="30" rx="15"/><path class="hexi-smile" fill="none" stroke="#FFFFFF" stroke-width="24" stroke-linecap="round" d="M214 334 A44 44 0 0 0 298 334"/></g></svg>
+            </span>
+            <p>Área docente — consulta stock, reservas, kits de turma e alertas das salas.</p>
+          </div>
           <label for="prof-pin">PIN</label>
           <input type="password" id="prof-pin" inputmode="numeric" pattern="[0-9]*" autocomplete="off" maxlength="8" aria-label="PIN pessoal" aria-describedby="prof-login-error">
           <button class="btn block" id="prof-login-submit" type="button">Entrar</button>
@@ -1175,6 +1261,19 @@
       <div class="submenu hidden" id="prof-submenu" role="tablist" aria-label="Submenus da página"></div>
 
       <div class="panel active" id="ptab-home">
+        <div class="hexi-greet-card" id="prof-hexi-card" data-tone="info" role="status" aria-live="polite">
+          <div class="hexi-greet-top">
+            <span class="hexi-avatar" id="prof-hexi-avatar" data-hexi-poke data-mood="welcome" aria-hidden="true">
+              <svg viewBox="0 0 512 512" shape-rendering="geometricPrecision" focusable="false"><g class="hexi-inner"><path class="hexi-body" fill="#2C6AE5" stroke="#1E4DB8" stroke-opacity="0.32" stroke-width="4" d="M240 38 Q256 28 272 38 L446 138 Q462 148 462 166 L462 346 Q462 364 446 374 L272 474 Q256 484 240 474 L66 374 Q50 364 50 346 L50 166 Q50 148 66 138 Z"/><path class="hexi-sheen" fill="none" stroke="#FFFFFF" stroke-opacity="0.32" stroke-width="11" stroke-linecap="round" d="M104 150 L242 70 Q256 62 270 70 L408 150"/><rect class="hexi-visor-bg" fill="#060E29" stroke="#FFFFFF" stroke-opacity="0.16" stroke-width="5" x="110" y="182" width="292" height="106" rx="53"/><path class="hexi-visor-glint" fill="none" stroke="#FFFFFF" stroke-opacity="0.14" stroke-width="7" stroke-linecap="round" d="M168 197 H344"/><g class="hexi-eye-group"><rect class="hexi-eye" fill="#FBBF24" x="150" y="203" width="64" height="64" rx="18"/><circle class="hexi-eye-glint" fill="#FEF3C7" cx="171" cy="223" r="9"/></g><rect class="hexi-wink" fill="#FFFFFF" x="280" y="220" width="80" height="30" rx="15"/><path class="hexi-smile" fill="none" stroke="#FFFFFF" stroke-width="24" stroke-linecap="round" d="M214 334 A44 44 0 0 0 298 334"/></g></svg>
+            </span>
+            <div class="hexi-greet-text">
+              <p class="hexi-greet-title" id="prof-hexi-title">Olá!</p>
+              <p class="hexi-greet-sub" id="prof-hexi-sub">Aqui está o resumo do teu dia no CTE.</p>
+            </div>
+          </div>
+          <div class="hexi-chips" id="prof-hexi-chips"></div>
+        </div>
+        <div id="prof-hexi-proactive-alert" class="hexi-proactive-banner hidden" role="alert" aria-live="assertive"></div>
         <div class="home-grid prof-kpi-grid">
           <button class="home-tile" type="button" data-pgo="mine" data-psub="material"><span class="tile-ic tone-rose" aria-hidden="true"><svg class="ic" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></span><span class="n" id="phome-late">0</span><b>Em atraso</b><small>material fora do prazo</small></button>
           <button class="home-tile" type="button" data-pgo="mine" data-psub="material"><span class="tile-ic tone-amber" aria-hidden="true"><svg class="ic" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M8 3v4M16 3v4M3 10h18"/></svg></span><span class="n" id="phome-today">0</span><b>Termina hoje</b><small>devoluções para hoje</small></button>
@@ -1241,9 +1340,10 @@
           <h2>O meu material</h2>
           <p class="muted">Material que requisitaste e ainda não devolveste. Podes devolvê-lo aqui, passá-lo a um colega, ou usar o QR da valência (PIN + "Devolvidos").</p>
           <div id="prof-mine-kits" class="hidden" style="margin:8px 0 10px"></div>
-          <div id="prof-mine-bar" class="hidden" style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:6px 0">
+          <div id="prof-mine-bar" class="hidden" style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:6px 0">
             <label style="display:flex;align-items:center;gap:8px;margin:0;font-weight:500"><input type="checkbox" id="pm-all" style="width:auto"> Selecionar tudo</label>
             <button class="btn amber" id="pm-batch" type="button" style="margin:0" disabled>↩️ Devolver selecionados (0)</button>
+            <button class="btn secondary" id="pm-continuous-scan" type="button" style="margin:0;display:inline-flex;align-items:center;gap:6px">📸 Leitura contínua QR</button>
           </div>
           <div id="prof-mine"></div>
         </div>
@@ -1398,6 +1498,12 @@
           <span class="tag">Primeira configuração</span>
           <h1 class="small">Definir password de administrador</h1>
           <p class="muted">Ainda não existe password. Define uma agora — só é pedida uma vez por dispositivo/sessão.</p>
+          <div class="hexi-mini-bar">
+            <span class="hexi-avatar" data-hexi-poke data-mood="welcome" aria-hidden="true">
+              <svg viewBox="0 0 512 512" shape-rendering="geometricPrecision" focusable="false"><g class="hexi-inner"><path class="hexi-body" fill="#2C6AE5" stroke="#1E4DB8" stroke-opacity="0.32" stroke-width="4" d="M240 38 Q256 28 272 38 L446 138 Q462 148 462 166 L462 346 Q462 364 446 374 L272 474 Q256 484 240 474 L66 374 Q50 364 50 346 L50 166 Q50 148 66 138 Z"/><path class="hexi-sheen" fill="none" stroke="#FFFFFF" stroke-opacity="0.32" stroke-width="11" stroke-linecap="round" d="M104 150 L242 70 Q256 62 270 70 L408 150"/><rect class="hexi-visor-bg" fill="#060E29" stroke="#FFFFFF" stroke-opacity="0.16" stroke-width="5" x="110" y="182" width="292" height="106" rx="53"/><path class="hexi-visor-glint" fill="none" stroke="#FFFFFF" stroke-opacity="0.14" stroke-width="7" stroke-linecap="round" d="M168 197 H344"/><g class="hexi-eye-group"><rect class="hexi-eye" fill="#FBBF24" x="150" y="203" width="64" height="64" rx="18"/><circle class="hexi-eye-glint" fill="#FEF3C7" cx="171" cy="223" r="9"/></g><rect class="hexi-wink" fill="#FFFFFF" x="280" y="220" width="80" height="30" rx="15"/><path class="hexi-smile" fill="none" stroke="#FFFFFF" stroke-width="24" stroke-linecap="round" d="M214 334 A44 44 0 0 0 298 334"/></g></svg>
+            </span>
+            <p>Olá! Define uma password segura para proteger a coordenação do CTE — depois entro logo contigo no painel.</p>
+          </div>
           <label for="setup-pw1">Nova password (mín. 8 carateres)</label>
           <input type="password" id="setup-pw1" autocomplete="new-password">
           <label for="setup-pw2">Confirmar password</label>
@@ -1411,6 +1517,12 @@
           <span class="tag">Administração</span>
           <h1 class="small">Entrar como administrador</h1>
           <p class="muted">Acesso reservado à coordenação e gestão do CTE.</p>
+          <div class="hexi-mini-bar">
+            <span class="hexi-avatar" data-hexi-poke data-mood="attentive" aria-hidden="true">
+              <svg viewBox="0 0 512 512" shape-rendering="geometricPrecision" focusable="false"><g class="hexi-inner"><path class="hexi-body" fill="#2C6AE5" stroke="#1E4DB8" stroke-opacity="0.32" stroke-width="4" d="M240 38 Q256 28 272 38 L446 138 Q462 148 462 166 L462 346 Q462 364 446 374 L272 474 Q256 484 240 474 L66 374 Q50 364 50 346 L50 166 Q50 148 66 138 Z"/><path class="hexi-sheen" fill="none" stroke="#FFFFFF" stroke-opacity="0.32" stroke-width="11" stroke-linecap="round" d="M104 150 L242 70 Q256 62 270 70 L408 150"/><rect class="hexi-visor-bg" fill="#060E29" stroke="#FFFFFF" stroke-opacity="0.16" stroke-width="5" x="110" y="182" width="292" height="106" rx="53"/><path class="hexi-visor-glint" fill="none" stroke="#FFFFFF" stroke-opacity="0.14" stroke-width="7" stroke-linecap="round" d="M168 197 H344"/><g class="hexi-eye-group"><rect class="hexi-eye" fill="#FBBF24" x="150" y="203" width="64" height="64" rx="18"/><circle class="hexi-eye-glint" fill="#FEF3C7" cx="171" cy="223" r="9"/></g><rect class="hexi-wink" fill="#FFFFFF" x="280" y="220" width="80" height="30" rx="15"/><path class="hexi-smile" fill="none" stroke="#FFFFFF" stroke-width="24" stroke-linecap="round" d="M214 334 A44 44 0 0 0 298 334"/></g></svg>
+            </span>
+            <p>Painel de coordenação — tudo sincronizado em tempo real com o inventário.</p>
+          </div>
           <label for="login-pw">Password</label>
           <input type="password" id="login-pw" autocomplete="current-password">
           <button class="btn block" id="login-submit" type="button">Entrar</button>
@@ -1474,6 +1586,18 @@
     <div id="rev-banner" class="created-box hidden" role="alert" style="margin:0 0 14px;border-color:var(--danger);background:var(--danger-dim)"></div>
 
     <div class="panel active" id="tab-home">
+      <div class="hexi-greet-card" id="admin-hexi-card" data-tone="info" role="status" aria-live="polite">
+        <div class="hexi-greet-top">
+          <span class="hexi-avatar" id="admin-hexi-avatar" data-hexi-poke data-mood="welcome" aria-hidden="true">
+            <svg viewBox="0 0 512 512" shape-rendering="geometricPrecision" focusable="false"><g class="hexi-inner"><path class="hexi-body" fill="#2C6AE5" stroke="#1E4DB8" stroke-opacity="0.32" stroke-width="4" d="M240 38 Q256 28 272 38 L446 138 Q462 148 462 166 L462 346 Q462 364 446 374 L272 474 Q256 484 240 474 L66 374 Q50 364 50 346 L50 166 Q50 148 66 138 Z"/><path class="hexi-sheen" fill="none" stroke="#FFFFFF" stroke-opacity="0.32" stroke-width="11" stroke-linecap="round" d="M104 150 L242 70 Q256 62 270 70 L408 150"/><rect class="hexi-visor-bg" fill="#060E29" stroke="#FFFFFF" stroke-opacity="0.16" stroke-width="5" x="110" y="182" width="292" height="106" rx="53"/><path class="hexi-visor-glint" fill="none" stroke="#FFFFFF" stroke-opacity="0.14" stroke-width="7" stroke-linecap="round" d="M168 197 H344"/><g class="hexi-eye-group"><rect class="hexi-eye" fill="#FBBF24" x="150" y="203" width="64" height="64" rx="18"/><circle class="hexi-eye-glint" fill="#FEF3C7" cx="171" cy="223" r="9"/></g><rect class="hexi-wink" fill="#FFFFFF" x="280" y="220" width="80" height="30" rx="15"/><path class="hexi-smile" fill="none" stroke="#FFFFFF" stroke-width="24" stroke-linecap="round" d="M214 334 A44 44 0 0 0 298 334"/></g></svg>
+          </span>
+          <div class="hexi-greet-text">
+            <p class="hexi-greet-title" id="admin-hexi-title">Olá!</p>
+            <p class="hexi-greet-sub" id="admin-hexi-sub">A sincronizar o resumo do CTE…</p>
+          </div>
+        </div>
+        <div class="hexi-chips" id="admin-hexi-chips"></div>
+      </div>
       <div class="home-grid">
         <button class="home-tile" type="button" data-go="stock" data-sub="atual" data-low="1"><span class="tile-ic tone-rose" aria-hidden="true"><svg class="ic" viewBox="0 0 24 24"><path d="M3 17l6-6 4 4 8-8"/><path d="M17 7h4v4"/></svg></span><span class="n" id="home-low">0</span><b>Stock baixo</b><small>itens abaixo do limite</small></button>
         <button class="home-tile" type="button" data-go="stock" data-scroll="outstanding-card"><span class="tile-ic tone-blue" aria-hidden="true"><svg class="ic" viewBox="0 0 24 24"><path d="M21 8l-9-5-9 5 9 5 9-5z"/><path d="M3 8v8l9 5 9-5V8"/><path d="M12 13v8"/></svg></span><span class="n" id="home-out">0</span><b>Por devolver</b><small>linhas de material fora</small></button>
@@ -2301,10 +2425,82 @@
   </div>
 </div>
 
-<div class="toast" id="toast" role="status" aria-live="polite" aria-atomic="true"></div>
+<div class="toast" id="toast" role="status" aria-live="polite" aria-atomic="true"><span class="hexi-avatar toast-hexi" id="toast-hexi" data-mood="happy" aria-hidden="true"><svg viewBox="0 0 512 512" shape-rendering="geometricPrecision" focusable="false"><g class="hexi-inner"><path class="hexi-body" fill="#2C6AE5" stroke="#1E4DB8" stroke-opacity="0.32" stroke-width="4" d="M240 38 Q256 28 272 38 L446 138 Q462 148 462 166 L462 346 Q462 364 446 374 L272 474 Q256 484 240 474 L66 374 Q50 364 50 346 L50 166 Q50 148 66 138 Z"/><path class="hexi-sheen" fill="none" stroke="#FFFFFF" stroke-opacity="0.32" stroke-width="11" stroke-linecap="round" d="M104 150 L242 70 Q256 62 270 70 L408 150"/><rect class="hexi-visor-bg" fill="#060E29" stroke="#FFFFFF" stroke-opacity="0.16" stroke-width="5" x="110" y="182" width="292" height="106" rx="53"/><path class="hexi-visor-glint" fill="none" stroke="#FFFFFF" stroke-opacity="0.14" stroke-width="7" stroke-linecap="round" d="M168 197 H344"/><g class="hexi-eye-group"><rect class="hexi-eye" fill="#FBBF24" x="150" y="203" width="64" height="64" rx="18"/><circle class="hexi-eye-glint" fill="#FEF3C7" cx="171" cy="223" r="9"/></g><rect class="hexi-wink" fill="#FFFFFF" x="280" y="220" width="80" height="30" rx="15"/><path class="hexi-smile" fill="none" stroke="#FFFFFF" stroke-width="24" stroke-linecap="round" d="M214 334 A44 44 0 0 0 298 334"/></g></svg></span><span class="toast-msg" id="toast-msg"></span></div>
 
-<!-- Reportar um bug: disponível em todos os ecrãs (quiosque, professor, administração, PC e sala) -->
-<button id="bug-fab" type="button" title="Reportar um bug" aria-label="Reportar um bug"><span class="bug-ic" aria-hidden="true">🐞</span><span class="bug-txt">Reportar bug</span></button>
+<!-- Ajuda rápida da mascote Hexi (inclui atalho integrado para reportar problemas) -->
+<button id="hexi-fab" type="button" title="Dicas rápidas e ajuda" aria-label="Abrir ajuda do Hexi" aria-expanded="false" aria-controls="hexi-help-panel">
+  <span class="hexi-avatar" data-mood="idle" aria-hidden="true">
+    <svg viewBox="0 0 512 512" shape-rendering="geometricPrecision" focusable="false"><g class="hexi-inner"><path class="hexi-body" fill="#2C6AE5" stroke="#1E4DB8" stroke-opacity="0.32" stroke-width="4" d="M240 38 Q256 28 272 38 L446 138 Q462 148 462 166 L462 346 Q462 364 446 374 L272 474 Q256 484 240 474 L66 374 Q50 364 50 346 L50 166 Q50 148 66 138 Z"/><path class="hexi-sheen" fill="none" stroke="#FFFFFF" stroke-opacity="0.32" stroke-width="11" stroke-linecap="round" d="M104 150 L242 70 Q256 62 270 70 L408 150"/><rect class="hexi-visor-bg" fill="#060E29" stroke="#FFFFFF" stroke-opacity="0.16" stroke-width="5" x="110" y="182" width="292" height="106" rx="53"/><path class="hexi-visor-glint" fill="none" stroke="#FFFFFF" stroke-opacity="0.14" stroke-width="7" stroke-linecap="round" d="M168 197 H344"/><g class="hexi-eye-group"><rect class="hexi-eye" fill="#FBBF24" x="150" y="203" width="64" height="64" rx="18"/><circle class="hexi-eye-glint" fill="#FEF3C7" cx="171" cy="223" r="9"/></g><rect class="hexi-wink" fill="#FFFFFF" x="280" y="220" width="80" height="30" rx="15"/><path class="hexi-smile" fill="none" stroke="#FFFFFF" stroke-width="24" stroke-linecap="round" d="M214 334 A44 44 0 0 0 298 334"/></g></svg>
+  </span>
+  <span class="hexi-fab-txt">Ajuda</span>
+</button>
+
+<section id="hexi-help-panel" class="hidden" role="dialog" aria-label="Ajuda rápida do Hexi">
+  <div class="hexi-help-head">
+    <div class="hexi-help-brand">
+      <span class="hexi-avatar" id="hexi-help-avatar" data-hexi-poke data-mood="attentive" aria-hidden="true">
+        <svg viewBox="0 0 512 512" shape-rendering="geometricPrecision" focusable="false"><g class="hexi-inner"><path class="hexi-body" fill="#2C6AE5" stroke="#1E4DB8" stroke-opacity="0.32" stroke-width="4" d="M240 38 Q256 28 272 38 L446 138 Q462 148 462 166 L462 346 Q462 364 446 374 L272 474 Q256 484 240 474 L66 374 Q50 364 50 346 L50 166 Q50 148 66 138 Z"/><path class="hexi-sheen" fill="none" stroke="#FFFFFF" stroke-opacity="0.32" stroke-width="11" stroke-linecap="round" d="M104 150 L242 70 Q256 62 270 70 L408 150"/><rect class="hexi-visor-bg" fill="#060E29" stroke="#FFFFFF" stroke-opacity="0.16" stroke-width="5" x="110" y="182" width="292" height="106" rx="53"/><path class="hexi-visor-glint" fill="none" stroke="#FFFFFF" stroke-opacity="0.14" stroke-width="7" stroke-linecap="round" d="M168 197 H344"/><g class="hexi-eye-group"><rect class="hexi-eye" fill="#FBBF24" x="150" y="203" width="64" height="64" rx="18"/><circle class="hexi-eye-glint" fill="#FEF3C7" cx="171" cy="223" r="9"/></g><rect class="hexi-wink" fill="#FFFFFF" x="280" y="220" width="80" height="30" rx="15"/><path class="hexi-smile" fill="none" stroke="#FFFFFF" stroke-width="24" stroke-linecap="round" d="M214 334 A44 44 0 0 0 298 334"/></g></svg>
+      </span>
+      <div>
+        <strong id="hexi-help-title">Hexi · Dica rápida</strong>
+        <span class="hexi-help-ctx" id="hexi-help-ctx">Página inicial</span>
+      </div>
+    </div>
+    <button class="icon-btn" id="hexi-help-close" type="button" aria-label="Fechar ajuda" title="Fechar">✕</button>
+  </div>
+  <div class="hexi-help-stats hidden" id="hexi-help-stats"></div>
+  <p class="hexi-help-tip" id="hexi-help-tip"></p>
+  <div class="hexi-help-actions">
+    <button class="btn secondary" id="hexi-next-tip" type="button">Outra dica</button>
+    <button class="btn secondary" id="hexi-help-intro-btn" type="button">Quem é o Hexi?</button>
+    <button id="bug-fab" type="button" title="Reportar um problema" aria-label="Reportar um problema"><span class="bug-ic" aria-hidden="true">🐞</span><span class="bug-txt">Reportar problema</span></button>
+  </div>
+</section>
+
+<div id="hexi-intro-modal" class="em-modal hexi-intro-modal hidden" role="dialog" aria-modal="true" aria-labelledby="hexi-intro-title">
+  <div class="em-modal-card hexi-intro-card" role="document">
+    <div class="hexi-intro-hero">
+      <button class="icon-btn hexi-intro-x" id="hexi-intro-close" type="button" aria-label="Fechar apresentação" title="Fechar">✕</button>
+      <div class="hexi-intro-halo">
+        <span class="hexi-avatar" id="hexi-intro-avatar" data-hexi-poke data-mood="welcome" aria-hidden="true">
+          <svg viewBox="0 0 512 512" shape-rendering="geometricPrecision" focusable="false"><g class="hexi-inner"><path class="hexi-body" fill="#2C6AE5" stroke="#1E4DB8" stroke-opacity="0.32" stroke-width="4" d="M240 38 Q256 28 272 38 L446 138 Q462 148 462 166 L462 346 Q462 364 446 374 L272 474 Q256 484 240 474 L66 374 Q50 364 50 346 L50 166 Q50 148 66 138 Z"/><path class="hexi-sheen" fill="none" stroke="#FFFFFF" stroke-opacity="0.32" stroke-width="11" stroke-linecap="round" d="M104 150 L242 70 Q256 62 270 70 L408 150"/><rect class="hexi-visor-bg" fill="#060E29" stroke="#FFFFFF" stroke-opacity="0.16" stroke-width="5" x="110" y="182" width="292" height="106" rx="53"/><path class="hexi-visor-glint" fill="none" stroke="#FFFFFF" stroke-opacity="0.14" stroke-width="7" stroke-linecap="round" d="M168 197 H344"/><g class="hexi-eye-group"><rect class="hexi-eye" fill="#FBBF24" x="150" y="203" width="64" height="64" rx="18"/><circle class="hexi-eye-glint" fill="#FEF3C7" cx="171" cy="223" r="9"/></g><rect class="hexi-wink" fill="#FFFFFF" x="280" y="220" width="80" height="30" rx="15"/><path class="hexi-smile" fill="none" stroke="#FFFFFF" stroke-width="24" stroke-linecap="round" d="M214 334 A44 44 0 0 0 298 334"/></g></svg>
+        </span>
+      </div>
+      <span class="tag" id="hexi-intro-kicker">Bem-vindo ao CTE</span>
+      <h2 id="hexi-intro-title">Olá! Sou o Hexi.</h2>
+      <p class="hexi-intro-lead" id="hexi-intro-lead">Sou o companheiro digital do Inventário CTE — estou aqui para tornar mais simples requisitar, devolver e gerir o material do laboratório.</p>
+    </div>
+    <div class="em-modal-body hexi-intro-body">
+      <div class="hexi-intro-list">
+        <div class="hexi-intro-item">
+          <span class="hexi-intro-ic" aria-hidden="true">📦</span>
+          <div>
+            <strong>O que faço por ti</strong>
+            <p id="hexi-intro-what">Mostro-te num relance o material que tens contigo, reservas, prazos a terminar e atalhos rápidos para o que precisas agora.</p>
+          </div>
+        </div>
+        <div class="hexi-intro-item">
+          <span class="hexi-intro-ic" aria-hidden="true">🧭</span>
+          <div>
+            <strong>Onde me encontras</strong>
+            <p id="hexi-intro-where">Estou presente na página inicial, no quiosque, nos postos de trabalho, nas salas e nos painéis de professor e coordenação.</p>
+          </div>
+        </div>
+        <div class="hexi-intro-item">
+          <span class="hexi-intro-ic" aria-hidden="true">💡</span>
+          <div>
+            <strong>Ajuda em qualquer altura</strong>
+            <p>Clica no botão flutuante <b>Ajuda</b> no canto inferior direito para veres dicas deste ecrã, tirares dúvidas por escrito comigo ou reportar qualquer problema.</p>
+          </div>
+        </div>
+      </div>
+      <div class="hexi-intro-actions">
+        <button class="btn" id="hexi-intro-go" type="button">Começar</button>
+        <button class="btn secondary" id="hexi-intro-try-help" type="button">Abrir botão Ajuda</button>
+      </div>
+    </div>
+  </div>
+</div>
 
 <div id="bug-modal" class="em-modal bug-modal hidden" role="dialog" aria-modal="true" aria-labelledby="bug-modal-title">
   <div class="em-modal-card bug-modal-card" role="document">
@@ -2318,6 +2514,12 @@
     </div>
     <div class="em-modal-body">
       <div id="bug-form-wrap">
+        <div class="hexi-mini-bar bug-hexi-bar" id="bug-hexi-mini">
+          <span class="hexi-avatar" id="bug-hexi-avatar" data-hexi-poke data-mood="attentive" aria-hidden="true">
+            <svg viewBox="0 0 512 512" shape-rendering="geometricPrecision" focusable="false"><g class="hexi-inner"><path class="hexi-body" fill="#2C6AE5" stroke="#1E4DB8" stroke-opacity="0.32" stroke-width="4" d="M240 38 Q256 28 272 38 L446 138 Q462 148 462 166 L462 346 Q462 364 446 374 L272 474 Q256 484 240 474 L66 374 Q50 364 50 346 L50 166 Q50 148 66 138 Z"/><path class="hexi-sheen" fill="none" stroke="#FFFFFF" stroke-opacity="0.32" stroke-width="11" stroke-linecap="round" d="M104 150 L242 70 Q256 62 270 70 L408 150"/><rect class="hexi-visor-bg" fill="#060E29" stroke="#FFFFFF" stroke-opacity="0.16" stroke-width="5" x="110" y="182" width="292" height="106" rx="53"/><path class="hexi-visor-glint" fill="none" stroke="#FFFFFF" stroke-opacity="0.14" stroke-width="7" stroke-linecap="round" d="M168 197 H344"/><g class="hexi-eye-group"><rect class="hexi-eye" fill="#FBBF24" x="150" y="203" width="64" height="64" rx="18"/><circle class="hexi-eye-glint" fill="#FEF3C7" cx="171" cy="223" r="9"/></g><rect class="hexi-wink" fill="#FFFFFF" x="280" y="220" width="80" height="30" rx="15"/><path class="hexi-smile" fill="none" stroke="#FFFFFF" stroke-width="24" stroke-linecap="round" d="M214 334 A44 44 0 0 0 298 334"/></g></svg>
+          </span>
+          <p id="bug-hexi-text">Conta-me o que falhou — registo o ecrã atual automaticamente para ajudar a resolver depressa.</p>
+        </div>
         <label for="bug-sev">Gravidade</label>
         <select id="bug-sev">
           <option value="baixa">Baixa — incomoda, mas dá para trabalhar</option>
@@ -2336,9 +2538,13 @@
         </div>
       </div>
       <div id="bug-success" class="bug-success hidden" role="status" aria-live="polite">
-        <div class="bug-ok" aria-hidden="true">✅</div>
+        <div class="hexi-ok-hero" aria-hidden="true">
+          <span class="hexi-avatar" id="bug-ok-hexi" data-hexi-poke data-mood="happy">
+            <svg viewBox="0 0 512 512" shape-rendering="geometricPrecision" focusable="false"><g class="hexi-inner"><path class="hexi-body" fill="#2C6AE5" stroke="#1E4DB8" stroke-opacity="0.32" stroke-width="4" d="M240 38 Q256 28 272 38 L446 138 Q462 148 462 166 L462 346 Q462 364 446 374 L272 474 Q256 484 240 474 L66 374 Q50 364 50 346 L50 166 Q50 148 66 138 Z"/><path class="hexi-sheen" fill="none" stroke="#FFFFFF" stroke-opacity="0.32" stroke-width="11" stroke-linecap="round" d="M104 150 L242 70 Q256 62 270 70 L408 150"/><rect class="hexi-visor-bg" fill="#060E29" stroke="#FFFFFF" stroke-opacity="0.16" stroke-width="5" x="110" y="182" width="292" height="106" rx="53"/><path class="hexi-visor-glint" fill="none" stroke="#FFFFFF" stroke-opacity="0.14" stroke-width="7" stroke-linecap="round" d="M168 197 H344"/><g class="hexi-eye-group"><rect class="hexi-eye" fill="#FBBF24" x="150" y="203" width="64" height="64" rx="18"/><circle class="hexi-eye-glint" fill="#FEF3C7" cx="171" cy="223" r="9"/></g><rect class="hexi-wink" fill="#FFFFFF" x="280" y="220" width="80" height="30" rx="15"/><path class="hexi-smile" fill="none" stroke="#FFFFFF" stroke-width="24" stroke-linecap="round" d="M214 334 A44 44 0 0 0 298 334"/></g></svg>
+          </span>
+        </div>
         <h3>Relatório enviado</h3>
-        <p>Obrigado! O responsável vai analisar o problema.</p>
+        <p>Obrigado pela ajuda! Já encaminhei o teu aviso para a coordenação.</p>
         <p class="muted" id="bug-success-ref"></p>
         <button class="btn" id="bug-success-close" type="button">Fechar</button>
       </div>
@@ -2428,7 +2634,12 @@
           <button class="btn" id="qr-retry-btn" type="button">🔄 Tentar novamente</button>
         </div>
       </div>
-      <p class="qr-scan-status muted" id="qr-scan-status" role="status">A pedir permissão para a câmara…</p>
+      <div class="hexi-mini-bar qr-hexi-bar" id="qr-hexi-mini">
+        <span class="hexi-avatar" id="qr-hexi-avatar" data-hexi-poke data-mood="attentive" aria-hidden="true">
+          <svg viewBox="0 0 512 512" shape-rendering="geometricPrecision" focusable="false"><g class="hexi-inner"><path class="hexi-body" fill="#2C6AE5" stroke="#1E4DB8" stroke-opacity="0.32" stroke-width="4" d="M240 38 Q256 28 272 38 L446 138 Q462 148 462 166 L462 346 Q462 364 446 374 L272 474 Q256 484 240 474 L66 374 Q50 364 50 346 L50 166 Q50 148 66 138 Z"/><path class="hexi-sheen" fill="none" stroke="#FFFFFF" stroke-opacity="0.32" stroke-width="11" stroke-linecap="round" d="M104 150 L242 70 Q256 62 270 70 L408 150"/><rect class="hexi-visor-bg" fill="#060E29" stroke="#FFFFFF" stroke-opacity="0.16" stroke-width="5" x="110" y="182" width="292" height="106" rx="53"/><path class="hexi-visor-glint" fill="none" stroke="#FFFFFF" stroke-opacity="0.14" stroke-width="7" stroke-linecap="round" d="M168 197 H344"/><g class="hexi-eye-group"><rect class="hexi-eye" fill="#FBBF24" x="150" y="203" width="64" height="64" rx="18"/><circle class="hexi-eye-glint" fill="#FEF3C7" cx="171" cy="223" r="9"/></g><rect class="hexi-wink" fill="#FFFFFF" x="280" y="220" width="80" height="30" rx="15"/><path class="hexi-smile" fill="none" stroke="#FFFFFF" stroke-width="24" stroke-linecap="round" d="M214 334 A44 44 0 0 0 298 334"/></g></svg>
+        </span>
+        <p class="qr-scan-status muted" id="qr-scan-status" role="status">A pedir permissão para a câmara…</p>
+      </div>
       <div class="qr-scan-actions">
         <button class="btn secondary hidden" id="qr-switch-cam" type="button">🔄 Trocar câmara</button>
         <button class="btn secondary hidden" id="qr-torch-btn" type="button">Lanterna</button>
@@ -2440,11 +2651,58 @@
   </div>
 </div>
 
+<!-- Leitor contínuo de QR para devolução rápida em lote (Área do Professor e Quiosque) -->
+<div id="multi-scan-modal" class="em-modal hidden" role="dialog" aria-modal="true" aria-labelledby="mscan-title">
+  <div class="em-modal-card mscan-card" role="document">
+    <div class="em-modal-head">
+      <div>
+        <span class="em-modal-kicker">Devolução rápida</span>
+        <h3 id="mscan-title">Leitura contínua com câmara</h3>
+        <p class="em-hint">Aponta a câmara sucessivamente aos códigos QR do material. Cada item lido entra direto no cesto.</p>
+      </div>
+      <button class="icon-btn" id="mscan-close" type="button" aria-label="Fechar leitor contínuo" title="Fechar">✕</button>
+    </div>
+    <div class="em-modal-body">
+      <div class="mscan-viewport" id="mscan-viewport">
+        <video id="mscan-video" playsinline muted autoplay></video>
+        <div class="qr-frame" aria-hidden="true"><span></span><span></span><span></span><span></span><div class="qr-scan-line"></div></div>
+        <canvas id="mscan-canvas" class="hidden" aria-hidden="true"></canvas>
+        <div class="mscan-flash-badge hidden" id="mscan-flash-badge">✓ Lido!</div>
+      </div>
+      <div class="hexi-mini-bar mscan-hexi-bar" id="mscan-hexi-mini">
+        <span class="hexi-avatar" id="mscan-hexi-avatar" data-hexi-poke data-mood="attentive" aria-hidden="true">
+          <svg viewBox="0 0 512 512" shape-rendering="geometricPrecision" focusable="false"><g class="hexi-inner"><path class="hexi-body" fill="#2C6AE5" stroke="#1E4DB8" stroke-opacity="0.32" stroke-width="4" d="M240 38 Q256 28 272 38 L446 138 Q462 148 462 166 L462 346 Q462 364 446 374 L272 474 Q256 484 240 474 L66 374 Q50 364 50 346 L50 166 Q50 148 66 138 Z"/><path class="hexi-sheen" fill="none" stroke="#FFFFFF" stroke-opacity="0.32" stroke-width="11" stroke-linecap="round" d="M104 150 L242 70 Q256 62 270 70 L408 150"/><rect class="hexi-visor-bg" fill="#060E29" stroke="#FFFFFF" stroke-opacity="0.16" stroke-width="5" x="110" y="182" width="292" height="106" rx="53"/><path class="hexi-visor-glint" fill="none" stroke="#FFFFFF" stroke-opacity="0.14" stroke-width="7" stroke-linecap="round" d="M168 197 H344"/><g class="hexi-eye-group"><rect class="hexi-eye" fill="#FBBF24" x="150" y="203" width="64" height="64" rx="18"/><circle class="hexi-eye-glint" fill="#FEF3C7" cx="171" cy="223" r="9"/></g><rect class="hexi-wink" fill="#FFFFFF" x="280" y="220" width="80" height="30" rx="15"/><path class="hexi-smile" fill="none" stroke="#FFFFFF" stroke-width="24" stroke-linecap="round" d="M214 334 A44 44 0 0 0 298 334"/></g></svg>
+        </span>
+        <p class="mscan-status muted" id="mscan-status">Aguardando leitura de códigos QR…</p>
+      </div>
+
+      <div class="mscan-basket-wrap">
+        <div class="mscan-basket-head">
+          <strong id="mscan-basket-title">Cesto de devolução</strong>
+          <span class="tag is-ok" id="mscan-count-badge">0 itens lidos</span>
+        </div>
+        <div id="mscan-basket-list" class="mscan-basket-list">
+          <p class="muted" id="mscan-basket-empty" style="margin:8px 0;text-align:center;font-size:13px">Nenhum item digitalizado ainda. Aponta a câmara a um código QR.</p>
+        </div>
+      </div>
+
+      <div class="mscan-actions" style="margin-top:12px;display:flex;gap:8px;flex-wrap:wrap">
+        <button class="btn amber" id="mscan-submit-btn" type="button" style="flex:1" disabled>↩️ Confirmar devolução (0)</button>
+        <button class="btn secondary" id="mscan-clear-btn" type="button">Limpar cesto</button>
+        <button class="btn secondary" id="mscan-cancel-btn" type="button">Fechar</button>
+      </div>
+    </div>
+  </div>
+</div>
+
 <!-- Avisos discretos da PWA (nova versão disponível + instalação da app) -->
 <div id="pwa-banners" class="pwa-banners" aria-live="polite">
   <div id="pwa-update-banner" class="pwa-banner pwa-update hidden" role="status">
     <div class="pwa-banner-head">
       <div class="pwa-banner-title-wrap">
+        <span class="hexi-avatar pwa-hexi" data-hexi-poke data-mood="welcome" aria-hidden="true">
+          <svg viewBox="0 0 512 512" shape-rendering="geometricPrecision" focusable="false"><g class="hexi-inner"><path class="hexi-body" fill="#2C6AE5" stroke="#1E4DB8" stroke-opacity="0.32" stroke-width="4" d="M240 38 Q256 28 272 38 L446 138 Q462 148 462 166 L462 346 Q462 364 446 374 L272 474 Q256 484 240 474 L66 374 Q50 364 50 346 L50 166 Q50 148 66 138 Z"/><path class="hexi-sheen" fill="none" stroke="#FFFFFF" stroke-opacity="0.32" stroke-width="11" stroke-linecap="round" d="M104 150 L242 70 Q256 62 270 70 L408 150"/><rect class="hexi-visor-bg" fill="#060E29" stroke="#FFFFFF" stroke-opacity="0.16" stroke-width="5" x="110" y="182" width="292" height="106" rx="53"/><path class="hexi-visor-glint" fill="none" stroke="#FFFFFF" stroke-opacity="0.14" stroke-width="7" stroke-linecap="round" d="M168 197 H344"/><g class="hexi-eye-group"><rect class="hexi-eye" fill="#FBBF24" x="150" y="203" width="64" height="64" rx="18"/><circle class="hexi-eye-glint" fill="#FEF3C7" cx="171" cy="223" r="9"/></g><rect class="hexi-wink" fill="#FFFFFF" x="280" y="220" width="80" height="30" rx="15"/><path class="hexi-smile" fill="none" stroke="#FFFFFF" stroke-width="24" stroke-linecap="round" d="M214 334 A44 44 0 0 0 298 334"/></g></svg>
+        </span>
         <span class="pwa-banner-title">Nova versão disponível</span>
         <span class="pwa-ver-badge hidden" id="pwa-update-ver"></span>
       </div>
@@ -2460,7 +2718,9 @@
   <div id="pwa-install-banner" class="pwa-banner pwa-install hidden" role="region" aria-label="Instalar aplicação">
     <div class="pwa-banner-head">
       <div class="pwa-install-brand">
-        <img src="icon-64.png" width="28" height="28" alt="" aria-hidden="true">
+        <span class="hexi-avatar pwa-hexi" data-hexi-poke data-mood="welcome" aria-hidden="true">
+          <svg viewBox="0 0 512 512" shape-rendering="geometricPrecision" focusable="false"><g class="hexi-inner"><path class="hexi-body" fill="#2C6AE5" stroke="#1E4DB8" stroke-opacity="0.32" stroke-width="4" d="M240 38 Q256 28 272 38 L446 138 Q462 148 462 166 L462 346 Q462 364 446 374 L272 474 Q256 484 240 474 L66 374 Q50 364 50 346 L50 166 Q50 148 66 138 Z"/><path class="hexi-sheen" fill="none" stroke="#FFFFFF" stroke-opacity="0.32" stroke-width="11" stroke-linecap="round" d="M104 150 L242 70 Q256 62 270 70 L408 150"/><rect class="hexi-visor-bg" fill="#060E29" stroke="#FFFFFF" stroke-opacity="0.16" stroke-width="5" x="110" y="182" width="292" height="106" rx="53"/><path class="hexi-visor-glint" fill="none" stroke="#FFFFFF" stroke-opacity="0.14" stroke-width="7" stroke-linecap="round" d="M168 197 H344"/><g class="hexi-eye-group"><rect class="hexi-eye" fill="#FBBF24" x="150" y="203" width="64" height="64" rx="18"/><circle class="hexi-eye-glint" fill="#FEF3C7" cx="171" cy="223" r="9"/></g><rect class="hexi-wink" fill="#FFFFFF" x="280" y="220" width="80" height="30" rx="15"/><path class="hexi-smile" fill="none" stroke="#FFFFFF" stroke-width="24" stroke-linecap="round" d="M214 334 A44 44 0 0 0 298 334"/></g></svg>
+        </span>
         <div>
           <strong class="pwa-banner-title" id="pwa-install-title">Instalar aplicação</strong>
           <p class="pwa-install-desc" id="pwa-install-desc">Acesso rápido no ecrã inicial, mesmo com Wi-Fi fraco.</p>
@@ -2509,6 +2769,12 @@
       <button class="icon-btn" id="offline-cache-close" type="button" aria-label="Fechar" title="Fechar">✕</button>
     </div>
     <div class="em-modal-body">
+      <div class="hexi-mini-bar offline-hexi-bar" id="offline-hexi-mini">
+        <span class="hexi-avatar" id="offline-hexi-avatar" data-hexi-poke data-mood="attentive" aria-hidden="true">
+          <svg viewBox="0 0 512 512" shape-rendering="geometricPrecision" focusable="false"><g class="hexi-inner"><path class="hexi-body" fill="#2C6AE5" stroke="#1E4DB8" stroke-opacity="0.32" stroke-width="4" d="M240 38 Q256 28 272 38 L446 138 Q462 148 462 166 L462 346 Q462 364 446 374 L272 474 Q256 484 240 474 L66 374 Q50 364 50 346 L50 166 Q50 148 66 138 Z"/><path class="hexi-sheen" fill="none" stroke="#FFFFFF" stroke-opacity="0.32" stroke-width="11" stroke-linecap="round" d="M104 150 L242 70 Q256 62 270 70 L408 150"/><rect class="hexi-visor-bg" fill="#060E29" stroke="#FFFFFF" stroke-opacity="0.16" stroke-width="5" x="110" y="182" width="292" height="106" rx="53"/><path class="hexi-visor-glint" fill="none" stroke="#FFFFFF" stroke-opacity="0.14" stroke-width="7" stroke-linecap="round" d="M168 197 H344"/><g class="hexi-eye-group"><rect class="hexi-eye" fill="#FBBF24" x="150" y="203" width="64" height="64" rx="18"/><circle class="hexi-eye-glint" fill="#FEF3C7" cx="171" cy="223" r="9"/></g><rect class="hexi-wink" fill="#FFFFFF" x="280" y="220" width="80" height="30" rx="15"/><path class="hexi-smile" fill="none" stroke="#FFFFFF" stroke-width="24" stroke-linecap="round" d="M214 334 A44 44 0 0 0 298 334"/></g></svg>
+        </span>
+        <p id="offline-hexi-text">Sem rede, mas guardei os últimos dados consultados neste dispositivo em modo só de leitura.</p>
+      </div>
       <div class="grid2" style="margin-bottom:10px">
         <div>
           <label for="offline-cache-cab" style="margin-top:0">Valência</label>

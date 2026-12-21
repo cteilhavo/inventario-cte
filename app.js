@@ -141,9 +141,13 @@ function pwaEnsureUpdateBanner_(){
   banner.id = 'pwa-update-banner';
   banner.className = 'pwa-banner pwa-update hidden';
   banner.setAttribute('role', 'status');
+  var hexiBadge = (typeof HEXI_SVG_INNER === 'string')
+    ? ('<span class="hexi-avatar pwa-hexi" data-hexi-poke data-mood="welcome" aria-hidden="true">' + HEXI_SVG_INNER + '</span>')
+    : '';
   banner.innerHTML =
     '<div class="pwa-banner-head">' +
       '<div class="pwa-banner-title-wrap">' +
+        hexiBadge +
         '<span class="pwa-banner-title">Nova versão disponível</span>' +
         '<span class="pwa-ver-badge hidden" id="pwa-update-ver"></span>' +
       '</div>' +
@@ -347,10 +351,73 @@ function ligarFiltro_(el, fn, ms){
 }
 function toast(msg){
   var t = document.getElementById('toast');
-  t.textContent = msg;
+  if (!t) return;
+  var txt = String(msg == null ? '' : msg);
+  var msgEl = document.getElementById('toast-msg');
+  if (msgEl) msgEl.textContent = txt;
+  else t.textContent = txt;
+  var hx = document.getElementById('toast-hexi');
+  if (hx && typeof hexiSetMood_ === 'function'){
+    var isErr = /^(erro|não|sem |indica|confirma|atenção|falhou|escolhe|já não|só tens|só há|a data)/i.test(txt.trim());
+    hexiSetMood_(hx, isErr ? 'alert' : 'happy', false);
+  }
   t.classList.add('show');
   clearTimeout(toast._h);
   toast._h = setTimeout(function(){ t.classList.remove('show'); }, 2800);
+}
+
+function iosMorphOpen_(el){
+  if (!el) return;
+  if (el._iosCloseTimer){ clearTimeout(el._iosCloseTimer); el._iosCloseTimer = 0; }
+  if (el._iosCloseEnd){ el.removeEventListener('animationend', el._iosCloseEnd); el._iosCloseEnd = null; }
+  el.style.transformOrigin = '';
+  el.classList.remove('is-closing');
+  el.classList.remove('is-open');
+  el.classList.remove('hidden');
+  void el.offsetWidth;
+  el.classList.add('is-open');
+}
+function iosMorphClose_(el, onDone, ms){
+  if (!el){ if (onDone) onDone(); return; }
+  if (el.classList.contains('hidden')){
+    el.classList.remove('is-closing');
+    el.classList.remove('is-open');
+    if (onDone) onDone();
+    return;
+  }
+  var mode = '';
+  try{ mode = document.documentElement.getAttribute('data-motion') || 'full'; }catch(e){}
+  if (mode === 'reduced'){
+    if (el._iosCloseTimer){ clearTimeout(el._iosCloseTimer); el._iosCloseTimer = 0; }
+    if (el._iosCloseEnd){ el.removeEventListener('animationend', el._iosCloseEnd); el._iosCloseEnd = null; }
+    el.classList.remove('is-open');
+    el.classList.remove('is-closing');
+    el.classList.add('hidden');
+    if (onDone) onDone();
+    return;
+  }
+  if (el.classList.contains('is-closing')) return;
+  if (el._iosCloseTimer){ clearTimeout(el._iosCloseTimer); el._iosCloseTimer = 0; }
+  if (el._iosCloseEnd){ el.removeEventListener('animationend', el._iosCloseEnd); el._iosCloseEnd = null; }
+  el.classList.remove('is-open');
+  el.classList.add('is-closing');
+  var doneCalled = false;
+  var finish = function(){
+    if (doneCalled) return;
+    doneCalled = true;
+    if (el._iosCloseTimer){ clearTimeout(el._iosCloseTimer); el._iosCloseTimer = 0; }
+    if (el._iosCloseEnd){ el.removeEventListener('animationend', el._iosCloseEnd); el._iosCloseEnd = null; }
+    el.classList.remove('is-closing');
+    el.classList.add('hidden');
+    if (onDone) onDone();
+  };
+  el._iosCloseEnd = function(ev){
+    if (ev && ev.target !== el) return;
+    finish();
+  };
+  el.addEventListener('animationend', el._iosCloseEnd);
+  var dur = mode === 'lite' ? 140 : (ms || 170);
+  el._iosCloseTimer = setTimeout(finish, dur);
 }
 
 // Os erros de formulário passam a ser anunciados por leitores de ecrã quando aparecem
@@ -485,7 +552,7 @@ function openRowModal_(cfg){
   document.getElementById('row-modal-save').textContent = cfg.saveLabel || 'Guardar';
 
   modalFocoGuardar_('row-modal');
-  modal.classList.remove('hidden');
+  iosMorphOpen_(modal);
   document.body.classList.add('em-modal-open');
   var first = document.querySelector('#row-modal-form input, #row-modal-form select, #row-modal-form textarea') || document.getElementById('row-modal-close');
   if (first && first.focus){ try{ first.focus(); }catch(e){} }
@@ -493,10 +560,11 @@ function openRowModal_(cfg){
 function closeRowModal_(){
   var modal = document.getElementById('row-modal');
   if (!modal || modal.classList.contains('hidden')) return;
-  modal.classList.add('hidden');
   document.body.classList.remove('em-modal-open');
   _rowModal = null;
-  modalFocoRestaurar_('row-modal');
+  iosMorphClose_(modal, function(){
+    modalFocoRestaurar_('row-modal');
+  }, 240);
 }
 function saveRowModal_(){
   var cfg = _rowModal;
@@ -888,9 +956,11 @@ function applyKioskData_(data){
       : (data.cabinet.nome + ' — ' + data.cabinet.sala);
     document.getElementById('kiosk-user-line').textContent = 'Olá, ' + data.user.nome + ' (' + roleLabel(data.user.role) + ')';
     setPinBusy_(false);
+    if (typeof renderKioskHexi_ === 'function') renderKioskHexi_(true);
     if (kioskState.returnOnly) showKioskReturnOnly_(); else showChoice();
     show('scr-kiosk');
     resetAutoLogout();
+    if (typeof hexiMaybeIntro_ === 'function') hexiMaybeIntro_('kiosk', data.user && data.user.nome);
 }
 function refreshKioskBg_(){
   var metodo = kioskState.returnOnly ? 'api_kioskDevolucaoDados' : 'api_kioskData';
@@ -898,6 +968,7 @@ function refreshKioskBg_(){
     if (!data || !data.ok || !kioskState.token) return;
     kioskData = data;
     if (document.getElementById('scr-kiosk').classList.contains('hidden')) return;
+    if (typeof renderKioskHexi_ === 'function') renderKioskHexi_(false);
     if (kioskState.returnOnly){ renderReturnItems(); renderReturnedToday_(); }
     else if (!document.getElementById('kiosk-choice').classList.contains('hidden')) renderKioskNotices_();
   }).catch(function(){});
@@ -907,6 +978,7 @@ function continueKiosk_(){
   resetDoneBtn_();
   if (!kioskState.token) return;
   if (!kioskData){ loadKioskData(); return; }
+  if (typeof renderKioskHexi_ === 'function') renderKioskHexi_(false);
   if (kioskState.returnOnly) showKioskReturnOnly_(); else showChoice();
   show('scr-kiosk');
   resetAutoLogout();
@@ -1024,8 +1096,9 @@ function renderRequestItems(){
   itemsWrap.innerHTML = '';
   var items = kioskData.items || [];
   if (!items.length){
-    var e = document.createElement('p'); e.className = 'muted'; e.textContent = 'Esta valência ainda não tem itens configurados.';
-    itemsWrap.appendChild(e);
+    itemsWrap.appendChild(typeof hexiEmptyBlock_ === 'function'
+      ? hexiEmptyBlock_('empty', 'Sem material por aqui', 'Esta valência ainda não tem itens configurados.')
+      : Object.assign(document.createElement('p'), { className: 'muted', textContent: 'Esta valência ainda não tem itens configurados.' }));
     return;
   }
   items.forEach(function(it){
@@ -1227,7 +1300,13 @@ function applyKioskSearch_(){
   });
   var note = document.getElementById('kiosk-search-empty');
   if (!note){
-    note = document.createElement('p'); note.id = 'kiosk-search-empty'; note.className = 'muted hidden'; note.textContent = 'Nenhum material encontrado.';
+    if (typeof hexiEmptyBlock_ === 'function'){
+      note = hexiEmptyBlock_('empty', 'Não encontrei nada', 'Tenta outro nome ou apaga a pesquisa para ver tudo.');
+      note.id = 'kiosk-search-empty';
+      note.classList.add('hidden');
+    } else {
+      note = document.createElement('p'); note.id = 'kiosk-search-empty'; note.className = 'muted hidden'; note.textContent = 'Nenhum material encontrado.';
+    }
     document.getElementById('kiosk-request-items').appendChild(note);
   }
   var hasCards = document.querySelectorAll('#kiosk-request-items .item-card').length > 0;
@@ -1240,8 +1319,9 @@ function renderReturnItems(){
   wrap.innerHTML = '';
   var holdings = kioskData.holdings || [];
   if (!holdings.length){
-    var e = document.createElement('p'); e.className = 'muted'; e.textContent = 'Não tens nenhum material requisitado nesta valência.';
-    wrap.appendChild(e);
+    wrap.appendChild(typeof hexiEmptyBlock_ === 'function'
+      ? hexiEmptyBlock_('happy', 'Tudo em dia!', 'Não tens nenhum material requisitado nesta valência.')
+      : Object.assign(document.createElement('p'), { className: 'muted', textContent: 'Não tens nenhum material requisitado nesta valência.' }));
     return;
   }
   holdings.forEach(function(h, idx){
@@ -1252,7 +1332,7 @@ function renderReturnItems(){
 
     var top = document.createElement('div');
     top.style.cssText = 'display:flex;justify-content:space-between;align-items:center;gap:10px';
-    top.innerHTML = '<span><b></b> — ' + fmtQty(h.qty) + ' ' + unitLabel(h.unidade) + '</span>';
+    top.innerHTML = '<span><b></b> — ' + esc(fmtQty(h.qty)) + ' ' + esc(unitLabel(h.unidade)) + '</span>';
     top.querySelector('b').textContent = h.nome;
     var btn = document.createElement('button');
     btn.className = 'btn amber'; btn.type = 'button'; btn.textContent = 'Devolver';
@@ -1326,8 +1406,10 @@ function renderReturnedToday_(){
   wrap.innerHTML = '';
   var list = (kioskData && kioskData.devolvidosHoje) || [];
   if (!list.length){
-    var e = document.createElement('p'); e.className = 'muted'; e.textContent = 'Ainda não há devoluções tuas hoje nesta valência.';
-    wrap.appendChild(e); return;
+    wrap.appendChild(typeof hexiEmptyBlock_ === 'function'
+      ? hexiEmptyBlock_('empty', 'Sem devoluções hoje', 'Quando devolveres material nesta valência, aparece aqui.')
+      : Object.assign(document.createElement('p'), { className: 'muted', textContent: 'Ainda não há devoluções tuas hoje nesta valência.' }));
+    return;
   }
   list.forEach(function(d, idx){
     var card = document.createElement('div'); card.className = 'item-card';
@@ -1366,7 +1448,8 @@ function handleDamageLaterResult_(res){
     return;
   }
   handleActionResult({ ok: true }, 'O equipamento ficou assinalado como danificado e o responsável vai ser avisado.');
-  document.getElementById('done-msg').textContent = 'Dano registado!';
+  if (typeof hexiUpdateDone_ === 'function') hexiUpdateDone_('dano');
+  else document.getElementById('done-msg').textContent = 'Dano registado!';
 }
 
 var KIOSK_METODOS = { api_registerConsumo: 'api_kioskConsumo', api_registerLevantamento: 'api_kioskLevantamento', api_registerDevolucao: 'api_kioskDevolucao' };
@@ -1400,7 +1483,7 @@ function doAction(fnName, itemId, qty, successMsg, unidade){
   kioskState.busy = true;
   kioskEnviar_(KIOSK_METODOS[fnName] || fnName, [kioskState.token, itemId, qty]).then(function(res){
     if (res.ok) applyKioskOptimistic_(fnName, itemId, qty);
-    handleActionResult(res, successMsg, unidade);
+    handleActionResult(res, successMsg, unidade, fnName);
   }).catch(function(){ toast('Erro de ligação. Tenta outra vez.'); })
     .then(function(){ kioskState.busy = false; });
 }
@@ -1410,7 +1493,7 @@ function doActionWithFlag(fnName, itemId, qty, flag, successMsg, detalhes){
   kioskState.busy = true;
   kioskEnviar_(KIOSK_METODOS[fnName] || fnName, [kioskState.token, itemId, qty, flag, detalhes || null]).then(function(res){
     if (res.ok) applyKioskOptimistic_(fnName, itemId, qty);
-    handleActionResult(res, successMsg);
+    handleActionResult(res, successMsg, null, fnName);
   }).catch(function(){ toast('Erro de ligação. Tenta outra vez.'); })
     .then(function(){ kioskState.busy = false; });
 }
@@ -1438,7 +1521,7 @@ function applyKioskOptimistic_(fnName, itemId, qty){
   }
 }
 
-function handleActionResult(res, successMsg, unidade){
+function handleActionResult(res, successMsg, unidade, fnName){
   if (!res.ok){
     var msg = ehRecusaConsumo_(res) ? msgSemSaldo_(res, unidade)
       : res.error === 'excede_posse' ? 'Não tens essa quantidade na tua posse.'
@@ -1453,7 +1536,11 @@ function handleActionResult(res, successMsg, unidade){
     if (res.error === 'prazo_invalido' || res.error === 'sem_stock' || res.error === 'item_fora_da_valencia') loadKioskData();
     return;
   }
-  document.getElementById('done-msg').textContent = 'Movimento registado!';
+  var kind = fnName === 'api_registerDevolucao' ? 'devolucao'
+    : fnName === 'api_registerConsumo' ? 'consumo'
+    : fnName === 'api_registerLevantamento' ? 'levantamento' : 'movimento';
+  if (typeof hexiUpdateDone_ === 'function') hexiUpdateDone_(kind);
+  else document.getElementById('done-msg').textContent = 'Movimento registado!';
   document.getElementById('done-sub').textContent = successMsg;
   clearAutoLogout();
   show('scr-done');
@@ -1486,6 +1573,11 @@ function resetAutoLogout(){
   kioskIdleTouchAt = Date.now();
   clearAutoLogout();
   kioskIdleTimer = setTimeout(function(){
+    var intro = document.getElementById('hexi-intro-modal');
+    if (intro && !intro.classList.contains('hidden')){
+      resetAutoLogout();
+      return;
+    }
     var scr = document.getElementById('scr-kiosk');
     if (scr && !scr.classList.contains('hidden') && kioskState.token){
       logoutKiosk(true);
@@ -1714,6 +1806,43 @@ function emailPadraoCorpo_(tipo){
 }
 
 function esc(s){ return String(s == null ? '' : s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;'); }
+function safeHttpUrl_(u){
+  var s = String(u || '').trim();
+  return /^https?:\/\/\S+$/i.test(s) ? s : '';
+}
+function sanitizeEmailHtml_(raw){
+  var html = String(raw || '');
+  if (!html) return '';
+  if (typeof DOMParser !== 'function') return esc(html);
+  try{
+    var doc = new DOMParser().parseFromString(html, 'text/html');
+    var blocked = doc.querySelectorAll('script,iframe,object,embed,applet,meta,base,link,form,input,button,textarea,select,svg,math');
+    for (var i = 0; i < blocked.length; i++){
+      if (blocked[i].parentNode) blocked[i].parentNode.removeChild(blocked[i]);
+    }
+    var all = doc.body.querySelectorAll('*');
+    for (var j = 0; j < all.length; j++){
+      var el = all[j];
+      var attrs = Array.prototype.slice.call(el.attributes);
+      for (var k = 0; k < attrs.length; k++){
+        var name = attrs[k].name.toLowerCase();
+        var val = String(attrs[k].value || '').trim();
+        if (name.indexOf('on') === 0 || name === 'srcdoc' || name === 'formaction'){
+          el.removeAttribute(attrs[k].name);
+        } else if ((name === 'href' || name === 'src' || name === 'action' || name === 'background') && val){
+          if (/^(javascript|vbscript|data):/i.test(val) || !/^(https?:\/\/|mailto:|#)/i.test(val)){
+            el.removeAttribute(attrs[k].name);
+          } else if (name === 'href' && el.tagName === 'A'){
+            el.setAttribute('rel', 'noopener noreferrer');
+          }
+        }
+      }
+    }
+    return doc.body.innerHTML;
+  }catch(e){
+    return esc(html);
+  }
+}
 function emailModeloBodyPre_(corpo){
   var t = String(corpo || '').replace(/\s+/g,' ').trim();
   return esc(t.length > 90 ? t.slice(0,90)+'…' : t || '(sem conteúdo específico)');
@@ -2357,7 +2486,7 @@ function openEmailPreviewModal_(assunto, html, nota, rev){
   var body = document.getElementById('em-preview-body');
   var hint = document.getElementById('em-preview-note');
   if (titulo) titulo.textContent = assunto || 'Sem assunto';
-  if (body) body.innerHTML = html || '';
+  if (body) body.innerHTML = sanitizeEmailHtml_(html || '');
   // Nota genérica por omissão (modelos de PIN); os comunicados passam a sua própria nota.
   if (hint){
     if (rev !== CODE_REV_ESPERADA){
@@ -2373,16 +2502,17 @@ function openEmailPreviewModal_(assunto, html, nota, rev){
     }
   }
   modalFocoGuardar_('em-preview-modal');
-  modal.classList.remove('hidden');
+  iosMorphOpen_(modal);
   document.body.classList.add('em-modal-open');
   var close = document.getElementById('em-preview-close');
   if (close && close.focus) close.focus();
 }
 function closeEmailPreviewModal_(){
   var modal = document.getElementById('em-preview-modal');
-  if (modal) modal.classList.add('hidden');
   document.body.classList.remove('em-modal-open');
-  modalFocoRestaurar_('em-preview-modal');
+  iosMorphClose_(modal, function(){
+    modalFocoRestaurar_('em-preview-modal');
+  }, 240);
 }
 
 
@@ -2749,7 +2879,7 @@ function invFillSalaCab_(salaId, cabId, d, cabFirst){
   var ss = invEl_(salaId), cs = invEl_(cabId);
   fillSalaSelect_(ss, invSalas_(d), '');
   var prev = cs.value;
-  cs.innerHTML = cabFirst ? '<option value="">' + cabFirst + '</option>' : '';
+  cs.innerHTML = cabFirst ? '<option value="">' + esc(cabFirst) + '</option>' : '';
   d.cabinets.filter(function(c){ return c.salaId === ss.value; }).sort(invByNome_).forEach(function(c){
     var o = document.createElement('option'); o.value = c.id; o.textContent = c.nome; cs.appendChild(o);
   });
@@ -2780,9 +2910,7 @@ function renderInvTable_(rows){
   invEl_('inv-summary').textContent = rows.length + ' linha' + (rows.length === 1 ? '' : 's') + ' · ' + nIt + ' ite' + (nIt === 1 ? 'm' : 'ns') +
     ' · ' + fmtQty(uMob) + ' un. de mobiliário' + (nBaixo ? ' · ' + nBaixo + ' a precisar de atenção' : '');
   if (!rows.length){
-    var tr0 = document.createElement('tr'), td0 = document.createElement('td');
-    td0.colSpan = 7; td0.className = 'muted'; td0.textContent = 'Sem resultados com estes filtros.';
-    tr0.appendChild(td0); tb.appendChild(tr0); return;
+    tb.appendChild(hexiEmptyRow_(7, 'search', 'Sem resultados com estes filtros', 'Ajusta a pesquisa, a valência ou limpa os filtros ativos.')); return;
   }
   rows.slice(0, INV.limite).forEach(function(r){
     var tr = document.createElement('tr');
@@ -3070,8 +3198,7 @@ function renderInvSalas_(d){
     tbl.innerHTML = '<thead><tr><th>Valência</th><th>Itens</th><th>Stock baixo</th><th>Estado</th><th aria-label="Ações"></th></tr></thead><tbody></tbody>';
     var tb = tbl.querySelector('tbody');
     if (!cabs.length){
-      var tr0 = document.createElement('tr'), td0 = document.createElement('td'); td0.colSpan = 5; td0.className = 'muted'; td0.textContent = 'Ainda sem valências nesta sala.';
-      tr0.appendChild(td0); tb.appendChild(tr0);
+      tb.appendChild(hexiEmptyRow_(5, 'empty', 'Ainda sem valências nesta sala', 'Adiciona uma valência acima para começar a organizar o material.'));
     }
     cabs.forEach(function(c){
       var its = rs.filter(function(r){ return r.cabId === c.id; }), low = its.filter(function(r){ return r.low; }).length;
@@ -3810,9 +3937,7 @@ function renderStockTab(){
   });
 
   if (!rows.length){
-    var tr0 = document.createElement('tr');
-    var td0 = document.createElement('td'); td0.colSpan = 7; td0.className = 'muted'; td0.textContent = 'Sem resultados.';
-    tr0.appendChild(td0); tbody.appendChild(tr0);
+    tbody.appendChild(hexiEmptyRow_(7, 'search', 'Sem resultados neste filtro', 'Limpa a pesquisa ou muda a valência selecionada.'));
     return;
   }
 
@@ -3857,9 +3982,7 @@ function renderOutstandingTab(){
   document.getElementById('outstanding-select-all').checked = false;
 
   if (!list.length){
-    var tr0 = document.createElement('tr');
-    var td0 = document.createElement('td'); td0.colSpan = 7; td0.className = 'muted'; td0.textContent = 'Nada por devolver neste momento.';
-    tr0.appendChild(td0); tbody.appendChild(tr0);
+    tbody.appendChild(hexiEmptyRow_(7, 'happy', 'Nada por devolver neste momento', 'Todo o equipamento requisitado já foi entregue.'));
     return;
   }
   list.slice().sort(function(x, y){ return (y.atraso ? 1 : 0) - (x.atraso ? 1 : 0); }).forEach(function(o){
@@ -3985,9 +4108,7 @@ function histPintar_(){
   sum.textContent = (histState.arq ? '📦 Arquivo (só consulta) · ' : '') + rows.length + ' registo' + (rows.length === 1 ? '' : 's') + (histState.cursor ? ' carregados (há mais antigos)' : '') + (histState.local ? ' — modo compatível (servidor antigo)' : '');
 
   if (!rows.length){
-    var tr0 = document.createElement('tr');
-    var td0 = document.createElement('td'); td0.colSpan = 9; td0.className = 'muted'; td0.textContent = 'Sem resultados.';
-    tr0.appendChild(td0); tbody.appendChild(tr0);
+    tbody.appendChild(hexiEmptyRow_(9, 'search', 'Sem movimentos encontrados', 'Experimenta alargar o intervalo de datas ou limpar os filtros.'));
     _lastHistRows = [];
     return;
   }
@@ -4197,9 +4318,7 @@ function renderNotifyLog_(){
     tbody.innerHTML = '';
     if (!res.ok) return;
     if (!res.log.length){
-      var tr0 = document.createElement('tr'); var td0 = document.createElement('td');
-      td0.colSpan = 6; td0.className = 'muted'; td0.textContent = 'Ainda não houve nenhuma tentativa de envio.';
-      tr0.appendChild(td0); tbody.appendChild(tr0); return;
+      tbody.appendChild(hexiEmptyRow_(6, 'empty', 'Ainda sem registos de envio', 'Os emails automáticos e avisos enviados vão aparecer aqui.')); return;
     }
     var tipos = { danificado: 'danificado', stock_baixo: 'stock baixo', teste: 'teste', pin: 'PIN', resumo: 'resumo semanal', backup: 'cópia de segurança', pedido: 'pedido de requisição', atraso: 'lembrete de atraso', feedback: 'feedback de professor', bug: 'bug do sistema', seguranca: 'segurança', horario: 'alteração de horário', sistema: 'sistema (reserva duradoura)' };
     var resultados = { enviado: '✅ enviado', erro: '❌ erro', ignorado: '⚠️ ignorado' };
@@ -4432,9 +4551,7 @@ function renderDamagedTab(){
     return true;
   });
   if (!rows.length){
-    var tr0 = document.createElement('tr'); var td0 = document.createElement('td');
-    td0.colSpan = 10; td0.className = 'muted'; td0.textContent = list.length ? 'Sem resultados com estes filtros.' : 'Ainda não há equipamento danificado.';
-    tr0.appendChild(td0); tbody.appendChild(tr0); return;
+    tbody.appendChild(hexiEmptyRow_(10, list.length ? 'search' : 'happy', list.length ? 'Sem avarias neste filtro' : 'Sem equipamento danificado', list.length ? 'Ajusta o filtro de estado ou pesquisa por outro item.' : 'Tudo operacional no laboratório neste momento!')); return;
   }
   rows.forEach(function(d){
     var tr = document.createElement('tr');
@@ -4644,10 +4761,7 @@ function renderDmgHistoryTab_(){
     return true;
   });
   if (!rows.length){
-    var tr0 = document.createElement('tr'), td0 = document.createElement('td');
-    td0.colSpan = 9; td0.className = 'muted';
-    td0.textContent = all.length ? 'Sem equipamentos para este filtro.' : 'Ainda não há registos de manutenção.';
-    tr0.appendChild(td0); tbody.appendChild(tr0); return;
+    tbody.appendChild(hexiEmptyRow_(9, all.length ? 'search' : 'happy', all.length ? 'Sem equipamentos neste filtro' : 'Ainda sem registos de manutenção', all.length ? 'Tenta limpar a pesquisa ou selecionar outro estado.' : 'Nenhum equipamento precisou de reparação até agora.')); return;
   }
   rows.forEach(function(g){
     var tr = document.createElement('tr');
@@ -4971,13 +5085,13 @@ function renderBackupStatus_(res){
   else line('Ainda não há nenhuma cópia de segurança.', 'state-bad');
   var tbody = document.querySelector('#bk-table tbody'); tbody.innerHTML = '';
   if (!res.backups.length){
-    var tr0 = document.createElement('tr'), td0 = document.createElement('td'); td0.colSpan = 3; td0.className = 'muted'; td0.textContent = 'Ainda sem cópias no Drive.';
-    tr0.appendChild(td0); tbody.appendChild(tr0); return;
+    tbody.appendChild(hexiEmptyRow_(3, 'empty', 'Ainda sem cópias no Drive', 'Cria a primeira cópia manual ou ativa as automações acima.')); return;
   }
   res.backups.forEach(function(b){
     var tr = document.createElement('tr'); tr.innerHTML = '<td></td><td></td><td></td>';
     tr.children[0].textContent = b.name; tr.children[1].textContent = fmtDateTime(b.date);
     var ac = tableActionsCell_(tr, 2);
+    var safeUrl = safeHttpUrl_(b.url);
     ac.appendChild(rowModalBtn_({
       kicker: 'Cópias de segurança',
       title: b.name,
@@ -4986,10 +5100,13 @@ function renderBackupStatus_(res){
         { label: 'Cópia', value: b.name, wide: true },
         { label: 'Data', value: fmtDateTime(b.date) }
       ],
-      actions: [{ label: '↗ Abrir no Drive', onClick: function(){ window.open(b.url, '_blank', 'noopener'); } }]
+      actions: safeUrl ? [{ label: '↗ Abrir no Drive', onClick: function(){ window.open(safeUrl, '_blank', 'noopener,noreferrer'); } }] : []
     }, false));
-    var a = document.createElement('a'); a.href = b.url; a.target = '_blank'; a.rel = 'noopener'; a.textContent = 'Abrir'; a.style.cssText = 'margin-left:8px;color:var(--mint);font-size:12.5px';
-    tr.children[2].appendChild(a); tbody.appendChild(tr);
+    if (safeUrl){
+      var a = document.createElement('a'); a.href = safeUrl; a.target = '_blank'; a.rel = 'noopener noreferrer'; a.textContent = 'Abrir'; a.style.cssText = 'margin-left:8px;color:var(--mint);font-size:12.5px';
+      tr.children[2].appendChild(a);
+    }
+    tbody.appendChild(tr);
   });
 }
 function updateBackupBanner_(res){
@@ -5314,6 +5431,8 @@ function renderHomeTab(){
   var aberturasAtivas = dashCache.aberturasAtivas || [];
   var sessoesAtivas = dashCache.sessoesAtivas || [];
   var aberturasExp = dashCache.aberturasExpiradas || [];
+  if (typeof renderAdminHexi_ === 'function') renderAdminHexi_(low, out, dmg, late, preq, aberturasExp, sessoesAtivas, aberturasAtivas);
+  if (typeof hexiMaybeIntro_ === 'function') hexiMaybeIntro_('admin');
   renderHomeRoomExpAlert_(aberturasExp);
 
   var sessPorSala = {};
@@ -5612,12 +5731,12 @@ function gotoPick_(c){
   goTab_(c.tab, c.sub);
   if (c.search) invIr_({ q: c.search });
   if (c.dmg){ goTab_('dmg', 'registos'); document.getElementById('dmg-filter-estado').value = ''; var d = document.getElementById('dmg-search'); d.value = c.dmg; d.dispatchEvent(new Event('input')); }
-  var inp = document.getElementById('goto-input'); inp.value = ''; document.getElementById('goto-results').classList.add('hidden'); inp.blur();
+  var inp = document.getElementById('goto-input'); inp.value = ''; iosMorphClose_(document.getElementById('goto-results'), null, 200); inp.blur();
 }
 function renderGoto_(){
   var box = document.getElementById('goto-results'), list = gotoCandidates_(document.getElementById('goto-input').value);
+  if (!list.length){ iosMorphClose_(box, null, 200); return; }
   box.innerHTML = '';
-  if (!list.length){ box.classList.add('hidden'); return; }
   list.forEach(function(c){
     var b = document.createElement('button'); b.type = 'button';
     b.appendChild(document.createTextNode(c.label));
@@ -5625,15 +5744,17 @@ function renderGoto_(){
     b.addEventListener('mousedown', function(e){ e.preventDefault(); gotoPick_(c); });
     box.appendChild(b);
   });
-  box.classList.remove('hidden');
+  if (box.classList.contains('hidden') || box.classList.contains('is-closing') || !box.classList.contains('is-open')){
+    iosMorphOpen_(box);
+  }
 }
 (function(){
   var inp = document.getElementById('goto-input');
   inp.addEventListener('input', renderGoto_);
-  inp.addEventListener('blur', function(){ setTimeout(function(){ document.getElementById('goto-results').classList.add('hidden'); }, 120); });
+  inp.addEventListener('blur', function(){ setTimeout(function(){ iosMorphClose_(document.getElementById('goto-results'), null, 200); }, 120); });
   inp.addEventListener('keydown', function(e){
     if (e.key === 'Enter'){ var l = gotoCandidates_(inp.value); if (l.length) gotoPick_(l[0]); e.preventDefault(); }
-    else if (e.key === 'Escape'){ inp.value = ''; document.getElementById('goto-results').classList.add('hidden'); inp.blur(); }
+    else if (e.key === 'Escape'){ inp.value = ''; iosMorphClose_(document.getElementById('goto-results'), null, 200); inp.blur(); }
   });
   document.addEventListener('keydown', function(e){
     if (e.key !== '/' || e.ctrlKey || e.metaKey || e.altKey) return;
@@ -5682,7 +5803,8 @@ function handleLoanRequestResult_(res){
     return;
   }
   handleActionResult({ ok: true }, 'O responsável vai analisar o pedido. Quando voltares a entrar, vês aqui a resposta.');
-  document.getElementById('done-msg').textContent = 'Pedido enviado!';
+  if (typeof hexiUpdateDone_ === 'function') hexiUpdateDone_('pedido');
+  else document.getElementById('done-msg').textContent = 'Pedido enviado!';
 }
 
 /* ---- painel: pedidos ---- */
@@ -5702,9 +5824,7 @@ function renderRequestsTab(){
     return true;
   });
   if (!rows.length){
-    var tr0 = document.createElement('tr'), td0 = document.createElement('td');
-    td0.colSpan = 8; td0.className = 'muted'; td0.textContent = list.length ? 'Sem resultados com estes filtros.' : 'Ainda não há pedidos.';
-    tr0.appendChild(td0); tbody.appendChild(tr0); return;
+    tbody.appendChild(hexiEmptyRow_(8, list.length ? 'search' : 'happy', list.length ? 'Sem pedidos neste filtro' : 'Ainda não há pedidos', list.length ? 'Muda o estado filtrado ou limpa a pesquisa.' : 'Não existem pedidos pendentes de aprovação.')); return;
   }
   rows.forEach(function(r){
     var tr = document.createElement('tr');
@@ -6122,9 +6242,7 @@ function renderFbTab_(){
     return true;
   });
   if (!rows.length){
-    var tr0 = document.createElement('tr'), td0 = document.createElement('td');
-    td0.colSpan = 7; td0.className = 'muted'; td0.textContent = list.length ? 'Sem resultados com estes filtros.' : 'Ainda não há feedback nem bugs.';
-    tr0.appendChild(td0); tbody.appendChild(tr0); return;
+    tbody.appendChild(hexiEmptyRow_(7, list.length ? 'search' : 'happy', list.length ? 'Sem registos neste filtro' : 'Sem feedback nem bugs', list.length ? 'Experimenta limpar o filtro ou a pesquisa.' : 'Tudo calmo — ainda não houve envios para rever.')); return;
   }
   rows.forEach(function(x){
     var isBug = x.tipo === 'bug';
@@ -6426,7 +6544,7 @@ function renderProfInv_(){
   }
   var wrap = document.getElementById('prof-items');
   wrap.innerHTML = '';
-  if (!list.length){ var e = document.createElement('p'); e.className = 'muted'; e.textContent = 'Nenhum item encontrado.'; wrap.appendChild(e); return; }
+  if (!list.length){ wrap.appendChild(hexiEmptyBlock_('search', 'Nenhum item encontrado', 'Experimenta limpar os filtros ou procurar por outro termo.')); return; }
   list.slice(0, 100).forEach(function(it){ wrap.appendChild(buildProfCard_(it, d)); });
 }
 ['prof-fav'].forEach(function(id){
@@ -6655,9 +6773,7 @@ function renderProfKits_(){
   wrap.innerHTML = '';
   var kits = d.kits || [];
   if (!kits.length){
-    var e = document.createElement('p'); e.className = 'muted';
-    e.textContent = 'Ainda não tens nenhum kit guardado. Clica em "+ Novo kit / turma" para criar o primeiro.';
-    wrap.appendChild(e);
+    wrap.appendChild(hexiEmptyBlock_('welcome', 'Ainda não tens kits guardados', 'Clica em "+ Novo kit / turma" para juntar material recorrente das tuas aulas.'));
     return;
   }
   var byId = {}; d.items.forEach(function(it){ byId[it.id] = it; });
@@ -6820,6 +6936,309 @@ function renderProfKits_(){
   });
 })();
 
+/* ==========================================================================
+   UTILITÁRIOS E FERRAMENTAS PEDAGÓGICAS (CTE)
+   ========================================================================== */
+function escapeHtml_(s){
+  if (s == null) return '';
+  return String(s)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+function profBatchProlongar_(itemsList, dias){
+  if (!itemsList || !itemsList.length || !profState.token) return;
+  if (profState.busy) return;
+  profState.busy = true;
+  var promises = itemsList.map(function(h){
+    return gsRun('api_profProlongar', profState.token, h.id, dias || 7).catch(function(){ return null; });
+  });
+  Promise.all(promises).then(function(results){
+    var okCount = results.filter(function(r){ return r && r.ok; }).length;
+    if (okCount === 0){
+      toast('Não foi possível prolongar os prazos selecionados.');
+    } else if (okCount < itemsList.length){
+      toast('Prazos prolongados em ' + (dias || 7) + ' dias (' + okCount + ' de ' + itemsList.length + ' itens).');
+    } else {
+      toast('Prazos prolongados em ' + (dias || 7) + ' dias (' + okCount + ' itens).');
+    }
+    loadProf_();
+  }).catch(function(){
+    toast('Erro ao prolongar prazos.');
+  }).then(function(){
+    profState.busy = false;
+  });
+}
+
+/* ==========================================================================
+   LEITOR CONTÍNUO DE CÓDIGOS QR EM LOTE
+   ========================================================================== */
+var MSCAN = {
+  active: false,
+  stream: null,
+  raf: 0,
+  cooldown: 0,
+  lastCode: '',
+  detector: null,
+  items: {}
+};
+
+function openMultiScan_(){
+  var modal = document.getElementById('multi-scan-modal');
+  if (!modal) return;
+  unlockQrAudio_();
+  MSCAN.active = true;
+  MSCAN.items = {};
+  MSCAN.cooldown = 0;
+  MSCAN.lastCode = '';
+  renderMultiScanBasket_();
+  iosMorphOpen_(modal);
+  document.body.classList.add('em-modal-open');
+  startMultiScanCamera_();
+}
+
+function closeMultiScan_(){
+  MSCAN.active = false;
+  if (MSCAN.raf) { cancelAnimationFrame(MSCAN.raf); MSCAN.raf = 0; }
+  if (MSCAN.stream){
+    MSCAN.stream.getTracks().forEach(function(t){ t.stop(); });
+    MSCAN.stream = null;
+  }
+  var v = document.getElementById('mscan-video');
+  if (v) v.srcObject = null;
+  var modal = document.getElementById('multi-scan-modal');
+  if (!modal || modal.classList.contains('hidden')) return;
+  document.body.classList.remove('em-modal-open');
+  iosMorphClose_(modal, null, 240);
+}
+
+function startMultiScanCamera_(){
+  var v = document.getElementById('mscan-video');
+  var st = document.getElementById('mscan-status');
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia){
+    if (st) st.textContent = 'Câmara não suportada neste dispositivo.';
+    return;
+  }
+  if (st) st.textContent = 'A iniciar câmara para leitura contínua…';
+  navigator.mediaDevices.getUserMedia({
+    video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 720 } }
+  }).then(function(stream){
+    if (!MSCAN.active){ stream.getTracks().forEach(function(t){ t.stop(); }); return; }
+    MSCAN.stream = stream;
+    if (v){
+      v.srcObject = stream;
+      v.play().catch(function(){});
+    }
+    if (st) st.textContent = 'Aponta a câmara sucessivamente aos códigos QR.';
+    MSCAN.raf = requestAnimationFrame(scanMultiLoop_);
+  }).catch(function(err){
+    if (st) st.textContent = 'Não foi possível aceder à câmara (permissão recusada).';
+  });
+}
+
+function scanMultiLoop_(){
+  if (!MSCAN.active) return;
+  var v = document.getElementById('mscan-video');
+  var c = document.getElementById('mscan-canvas');
+  if (!v || !c || v.readyState < 2){
+    MSCAN.raf = requestAnimationFrame(scanMultiLoop_);
+    return;
+  }
+  var checkCode = function(raw){
+    if (!raw) return;
+    var now = Date.now();
+    if (raw === MSCAN.lastCode && (now - MSCAN.cooldown) < 1800) return;
+    MSCAN.lastCode = raw;
+    MSCAN.cooldown = now;
+    handleMultiScanDetected_(raw);
+  };
+
+  if (window.BarcodeDetector){
+    if (!MSCAN.detector){
+      try { MSCAN.detector = new BarcodeDetector({ formats: ['qr_code'] }); } catch(e){}
+    }
+    if (MSCAN.detector){
+      MSCAN.detector.detect(v).then(function(codes){
+        if (!MSCAN.active) return;
+        if (codes && codes.length && codes[0].rawValue){
+          checkCode(codes[0].rawValue);
+        }
+        MSCAN.raf = requestAnimationFrame(scanMultiLoop_);
+      }).catch(function(){
+        if (MSCAN.active) MSCAN.raf = requestAnimationFrame(scanMultiLoop_);
+      });
+      return;
+    }
+  }
+
+  if (typeof window.jsQR === 'function'){
+    var w = Math.min(v.videoWidth || 640, 640);
+    var h = Math.round((v.videoHeight || 480) * (w / (v.videoWidth || 640)));
+    c.width = w; c.height = h;
+    var ctx = c.getContext('2d', { willReadFrequently: true });
+    ctx.drawImage(v, 0, 0, w, h);
+    var imgData = ctx.getImageData(0, 0, w, h);
+    var res = window.jsQR(imgData.data, w, h, { inversionAttempts: 'dontInvert' });
+    if (res && res.data){
+      checkCode(res.data);
+    }
+  }
+  MSCAN.raf = requestAnimationFrame(scanMultiLoop_);
+}
+
+function handleMultiScanDetected_(raw){
+  var holdings = (profState && profState.data && profState.data.holdings) || [];
+  var qStr = fold(String(raw || '')).trim();
+  if (!qStr) return;
+
+  var st = document.getElementById('mscan-status');
+  // Match strictly against teacher's active holdings
+  var matchedIt = null;
+  for (var i = 0; i < holdings.length; i++){
+    var h = holdings[i];
+    var hId = fold(h.id || '').trim();
+    var hNome = fold(h.nome || '').trim();
+    if ((hId && qStr.indexOf(hId) !== -1) || (hNome && (qStr.indexOf(hNome) !== -1 || hNome.indexOf(qStr) !== -1))){
+      matchedIt = h; break;
+    }
+  }
+
+  if (!matchedIt){
+    if (st) st.textContent = 'Código QR não corresponde a nenhum material em tua posse.';
+    toast('Código QR não corresponde a material em tua posse.');
+    return;
+  }
+
+  var id = matchedIt.id;
+  if (!MSCAN.items[id]){
+    MSCAN.items[id] = { id: id, nome: matchedIt.nome, qty: 1, maxQty: matchedIt.qty || 1 };
+  } else {
+    if (MSCAN.items[id].qty < (matchedIt.qty || 999)){
+      MSCAN.items[id].qty += 1;
+    }
+  }
+
+  playQrSuccessFeedback_();
+  var badge = document.getElementById('mscan-flash-badge');
+  if (badge){
+    badge.classList.remove('hidden');
+    void badge.offsetWidth;
+    badge.textContent = '✓ ' + matchedIt.nome.slice(0, 20);
+    clearTimeout(badge._t);
+    badge._t = setTimeout(function(){ badge.classList.add('hidden'); }, 1400);
+  }
+
+  if (st) st.textContent = 'Adicionado ao cesto: ' + matchedIt.nome + ' (Qtd: ' + MSCAN.items[id].qty + ')';
+  renderMultiScanBasket_();
+}
+
+function renderMultiScanBasket_(){
+  var listEl = document.getElementById('mscan-basket-list');
+  var countBadge = document.getElementById('mscan-count-badge');
+  var submitBtn = document.getElementById('mscan-submit-btn');
+  if (!listEl) return;
+  var keys = Object.keys(MSCAN.items);
+  var totalCount = 0;
+  keys.forEach(function(k){ totalCount += MSCAN.items[k].qty; });
+
+  if (countBadge) countBadge.textContent = totalCount + (totalCount === 1 ? ' item lido' : ' itens lidos');
+  if (submitBtn){
+    submitBtn.disabled = totalCount === 0;
+    submitBtn.textContent = '↩️ Confirmar devolução (' + totalCount + ')';
+  }
+
+  listEl.innerHTML = '';
+  if (!keys.length){
+    var p = document.createElement('p'); p.className = 'muted'; p.id = 'mscan-basket-empty';
+    p.style.cssText = 'margin:8px 0;text-align:center;font-size:13px';
+    p.textContent = 'Nenhum item digitalizado ainda. Aponta a câmara a um código QR.';
+    listEl.appendChild(p);
+    return;
+  }
+
+  keys.forEach(function(k){
+    var it = MSCAN.items[k];
+    var row = document.createElement('div'); row.className = 'mscan-basket-item';
+    var nameSpan = document.createElement('span'); nameSpan.className = 'm-name';
+    nameSpan.textContent = it.nome;
+
+    var stepper = document.createElement('div'); stepper.style.cssText = 'display:inline-flex;align-items:center;gap:6px';
+    var qSpan = document.createElement('b'); qSpan.textContent = String(it.qty);
+    var minus = document.createElement('button'); minus.type = 'button'; minus.className = 'icon-btn';
+    minus.textContent = '-';
+    minus.addEventListener('click', function(){
+      if (it.qty > 1) it.qty -= 1;
+      else delete MSCAN.items[k];
+      renderMultiScanBasket_();
+    });
+    var plus = document.createElement('button'); plus.type = 'button'; plus.className = 'icon-btn';
+    plus.textContent = '+';
+    plus.addEventListener('click', function(){
+      if (it.qty < (it.maxQty || 99)) it.qty += 1;
+      renderMultiScanBasket_();
+    });
+    var rm = document.createElement('button'); rm.type = 'button'; rm.className = 'icon-btn';
+    rm.textContent = '✕';
+    rm.addEventListener('click', function(){
+      delete MSCAN.items[k];
+      renderMultiScanBasket_();
+    });
+
+    stepper.appendChild(minus); stepper.appendChild(qSpan); stepper.appendChild(plus); stepper.appendChild(rm);
+    row.appendChild(nameSpan); row.appendChild(stepper);
+    listEl.appendChild(row);
+  });
+}
+
+(function initMultiScanUi_(){
+  var closeBtn = document.getElementById('mscan-close');
+  var cancelBtn = document.getElementById('mscan-cancel-btn');
+  var clearBtn = document.getElementById('mscan-clear-btn');
+  var submitBtn = document.getElementById('mscan-submit-btn');
+
+  if (closeBtn) closeBtn.addEventListener('click', closeMultiScan_);
+  if (cancelBtn) cancelBtn.addEventListener('click', closeMultiScan_);
+  if (clearBtn) clearBtn.addEventListener('click', function(){
+    MSCAN.items = {};
+    renderMultiScanBasket_();
+  });
+  if (submitBtn) submitBtn.addEventListener('click', function(){
+    var keys = Object.keys(MSCAN.items);
+    if (!keys.length) return;
+    var total = 0, lista = [];
+    keys.forEach(function(k){
+      total += MSCAN.items[k].qty;
+      lista.push({ itemId: k, quantidade: MSCAN.items[k].qty, danificado: false, detalhes: null, pedidoId: novoPedidoId_() });
+    });
+    if (!profState || !profState.token){
+      toast('Sessão expirada. Inicia sessão novamente para devolver material.');
+      closeMultiScan_();
+      return;
+    }
+    if (profState.busy) return;
+    if (!confirm('Confirmar a devolução de ' + total + ' itens lidos pela câmara?')) return;
+    closeMultiScan_();
+    profState.busy = true;
+    var promises = lista.map(function(item){
+      return gsRun('api_profDevolver', profState.token, item.itemId, item.quantidade, false, null, item.pedidoId).catch(function(){ return null; });
+    });
+    Promise.all(promises).then(function(resList){
+      var ok = resList.filter(function(r){ return r && r.ok; }).length;
+      if (ok === 0){
+        toast('Não foi possível registar a devolução. Tenta novamente.');
+      } else if (ok < lista.length){
+        toast('Devolução parcial concluída (' + ok + ' de ' + lista.length + ' movimentos registados).');
+      } else {
+        toast('Devolução contínua concluída (' + ok + ' movimentos registados)!');
+      }
+      loadProf_();
+    }).catch(function(){ toast('Erro na devolução.'); }).then(function(){ profState.busy = false; });
+  });
+})();
+
 function renderProfMine_(){
   var d = profState.data; if (!d) return;
   var wrap = document.getElementById('prof-mine'); wrap.innerHTML = '';
@@ -6827,6 +7246,12 @@ function renderProfMine_(){
   var kitsBar = document.getElementById('prof-mine-kits');
   var cnt = document.getElementById('pcnt-mine');
   cnt.textContent = String(d.holdings.length); cnt.classList.toggle('hidden', !d.holdings.length);
+
+  var mscanBtn = document.getElementById('pm-continuous-scan');
+  if (mscanBtn && !mscanBtn._bound){
+    mscanBtn._bound = true;
+    mscanBtn.addEventListener('click', openMultiScan_);
+  }
   if (kitsBar){
     kitsBar.innerHTML = '';
     var heldMap = {}; d.holdings.forEach(function(h){ heldMap[h.id] = h.qty; });
@@ -6856,7 +7281,7 @@ function renderProfMine_(){
   }
   if (!d.holdings.length){
     bar.classList.add('hidden');
-    var e = document.createElement('p'); e.className = 'muted'; e.textContent = 'Não tens nenhum material requisitado.'; wrap.appendChild(e); return;
+    wrap.appendChild(hexiEmptyBlock_('happy', 'Não tens material requisitado', 'Quando requisitares equipamento ou consumíveis, aparecem logo aqui.')); return;
   }
   bar.classList.remove('hidden');
   var states = [], groups = {}, order = [];
@@ -6995,8 +7420,7 @@ function renderProfDmg_(){
   var d = profState.data; if (!d) return;
   var tbody = document.querySelector('#pdmg-table tbody'); tbody.innerHTML = '';
   if (!d.danificados.length){
-    var tr0 = document.createElement('tr'), td0 = document.createElement('td'); td0.colSpan = 6; td0.className = 'muted'; td0.textContent = 'Ainda não assinalaste nenhum equipamento como danificado.';
-    tr0.appendChild(td0); tbody.appendChild(tr0); return;
+    tbody.appendChild(hexiEmptyRow_(6, 'happy', 'Sem equipamentos danificados assinalados', 'Tudo em bom estado nos registos feitos por ti.')); return;
   }
   d.danificados.forEach(function(x){
     var tr = document.createElement('tr'); tr.innerHTML = '<td></td><td></td><td></td><td></td><td></td><td></td>';
@@ -7037,6 +7461,8 @@ function renderProfHome_(){
 
   var expBox = document.getElementById('phome-room-alerts');
   var expSalas = d.aberturasExpiradas || [];
+  if (typeof renderProfHexi_ === 'function') renderProfHexi_(d, late, todayList, res, expSalas);
+  if (typeof hexiMaybeIntro_ === 'function') hexiMaybeIntro_('prof', (d.user && d.user.nome) || (profState && profState.loginNome) || '');
   if (expBox){
     if (!expSalas.length){
       expBox.className = 'hidden';
@@ -7096,7 +7522,11 @@ function renderProfHome_(){
     .map(function(x){ return [x.itemNome, DMG_LABELS[x.estadoReparacao] || x.estadoReparacao]; }));
   section('O teu feedback: novidades', d.feedback.filter(function(f){ return f.estado !== 'novo' && recente(f.atualizadoEm); })
     .map(function(f){ return [(FB_TIPOS[f.tipo] || f.tipo) + (f.itemNome ? ' — ' + f.itemNome : ''), FB_ESTADOS[f.estado] || f.estado]; }));
-  if (!wrap.children.length){ var ok = document.createElement('p'); ok.className = 'muted'; ok.textContent = 'Tudo em ordem. Nada precisa de atenção.'; wrap.appendChild(ok); }
+  if (!wrap.children.length){
+    wrap.appendChild(typeof hexiEmptyBlock_ === 'function'
+      ? hexiEmptyBlock_('happy', 'Tudo tranquilo por aqui!', 'Sem atrasos, alertas ou novidades pendentes. Bom trabalho!')
+      : Object.assign(document.createElement('p'), { className: 'muted', textContent: 'Tudo em ordem. Nada precisa de atenção.' }));
+  }
 }
 document.querySelectorAll('#prof-root .home-tile').forEach(function(t){ t.addEventListener('click', function(){ profGoTab_(t.dataset.pgo, t.dataset.psub || ''); }); });
 
@@ -7134,8 +7564,8 @@ function updateProfResConflict_(){
   if (!it || !ini || !fim){
     if (it && (it.reservas || []).length){
       box.className = 'res-conflict is-ok';
-      box.innerHTML = 'Este equipamento tem <b>' + it.reservas.length + '</b> reserva(s) ativa(s) futura(s). Escolhe início e fim para verificar conflitos.' +
-        '<small>' + it.reservas.slice(0, 3).map(function(r){ return (r.meu ? 'Tua reserva' : 'Reservado') + ': ' + fmtQty(r.qty) + ' un · ' + fmtDateTime(r.inicio) + ' → ' + fmtDateTime(r.fim); }).join(' · ') + '</small>';
+      box.innerHTML = 'Este equipamento tem <b>' + esc(it.reservas.length) + '</b> reserva(s) ativa(s) futura(s). Escolhe início e fim para verificar conflitos.' +
+        '<small>' + esc(it.reservas.slice(0, 3).map(function(r){ return (r.meu ? 'Tua reserva' : 'Reservado') + ': ' + fmtQty(r.qty) + ' un · ' + fmtDateTime(r.inicio) + ' → ' + fmtDateTime(r.fim); }).join(' · ')) + '</small>';
       box.classList.remove('hidden');
     } else {
       box.classList.add('hidden');
@@ -7150,17 +7580,17 @@ function updateProfResConflict_(){
   if (info.reservado > 0) det.push(fmtQty(info.reservado) + ' un em reserva(s) nesse período');
   if (info.fora > 0) det.push(fmtQty(info.fora) + ' un emprestada(s) até depois do início');
   var ovTxt = info.overlaps.slice(0, 3).map(function(r){ return (r.meu ? 'Tua reserva' : 'Colega') + ': ' + fmtQty(r.qty) + ' un (' + fmtDateTime(r.inicio) + ' → ' + fmtDateTime(r.fim) + ')'; }).join(' · ');
-  var smallHtml = (det.length || ovTxt) ? '<small>' + [det.join(' · '), ovTxt].filter(Boolean).join(' — ') + '</small>' : '';
+  var smallHtml = (det.length || ovTxt) ? '<small>' + esc([det.join(' · '), ovTxt].filter(Boolean).join(' — ')) + '</small>' : '';
 
   if (qty > info.livres){
     box.className = 'res-conflict is-danger';
-    box.innerHTML = '⚠️ Conflito de disponibilidade: só ficam livres <b>' + fmtQty(info.livres) + '</b> de ' + fmtQty(info.cap) + ' ' + unitLabel(it.unidade) + ' (pediste ' + fmtQty(qty) + ').' + smallHtml;
+    box.innerHTML = '⚠️ Conflito de disponibilidade: só ficam livres <b>' + esc(fmtQty(info.livres)) + '</b> de ' + esc(fmtQty(info.cap)) + ' ' + esc(unitLabel(it.unidade)) + ' (pediste ' + esc(fmtQty(qty)) + ').' + smallHtml;
   } else if (info.reservado > 0 || info.fora > 0){
     box.className = 'res-conflict is-warn';
-    box.innerHTML = '⚡ Atenção: há sobreposição parcial, mas ainda ficam livres <b>' + fmtQty(info.livres) + '</b> de ' + fmtQty(info.cap) + ' ' + unitLabel(it.unidade) + '.' + smallHtml;
+    box.innerHTML = '⚡ Atenção: há sobreposição parcial, mas ainda ficam livres <b>' + esc(fmtQty(info.livres)) + '</b> de ' + esc(fmtQty(info.cap)) + ' ' + esc(unitLabel(it.unidade)) + '.' + smallHtml;
   } else {
     box.className = 'res-conflict is-ok';
-    box.innerHTML = '✓ Sem conflitos neste horário: <b>' + fmtQty(info.livres) + '</b> de ' + fmtQty(info.cap) + ' ' + unitLabel(it.unidade) + ' disponíveis.';
+    box.innerHTML = '✓ Sem conflitos neste horário: <b>' + esc(fmtQty(info.livres)) + '</b> de ' + esc(fmtQty(info.cap)) + ' ' + esc(unitLabel(it.unidade)) + ' disponíveis.';
   }
 }
 
@@ -7399,8 +7829,7 @@ function renderProfRes_(){
 
   var tbody = document.querySelector('#pres-table tbody'); tbody.innerHTML = '';
   if (!d.reservas.length){
-    var tr0 = document.createElement('tr'), td0 = document.createElement('td'); td0.colSpan = 5; td0.className = 'muted'; td0.textContent = 'Ainda não tens reservas.';
-    tr0.appendChild(td0); tbody.appendChild(tr0); return;
+    tbody.appendChild(hexiEmptyRow_(5, 'empty', 'Ainda não tens reservas', 'Escolhe o equipamento e o horário acima para reservar para uma aula.')); return;
   }
   d.reservas.forEach(function(r){
     var ef = (r.estado === 'ativa' && new Date(r.fim).getTime() < Date.now()) ? 'terminada' : r.estado;
@@ -7571,8 +8000,7 @@ function renderProfHistMov_(){
   document.getElementById('phist-summary').textContent = rows.length + ' registo' + (rows.length === 1 ? '' : 's') + (rows.length > 300 ? ' (a mostrar os 300 mais recentes; a exportação leva todos)' : '');
   var tbody = document.querySelector('#phist-table tbody'); tbody.innerHTML = '';
   if (!rows.length){
-    var tr0 = document.createElement('tr'), td0 = document.createElement('td'); td0.colSpan = 7; td0.className = 'muted'; td0.textContent = 'Sem registos.';
-    tr0.appendChild(td0); tbody.appendChild(tr0); return;
+    tbody.appendChild(hexiEmptyRow_(7, 'empty', 'Sem movimentos neste período', 'Ajusta os filtros ou muda o separador para consultar aberturas.')); return;
   }
   rows.slice(0, 300).forEach(function(m){
     var tr = document.createElement('tr'); tr.innerHTML = '<td></td><td></td><td></td><td></td><td></td><td></td><td></td>';
@@ -7629,10 +8057,7 @@ function renderProfHistAberturas_(){
     return;
   }
   if (!rows.length){
-    var tr0 = document.createElement('tr'), td0 = document.createElement('td');
-    td0.colSpan = 7; td0.className = 'muted';
-    td0.textContent = profHistAberturas.length ? 'Sem aberturas com estes filtros.' : 'Ainda não abriste nenhuma sala.';
-    tr0.appendChild(td0); tbody.appendChild(tr0); return;
+    tbody.appendChild(hexiEmptyRow_(7, profHistAberturas.length ? 'search' : 'empty', profHistAberturas.length ? 'Sem aberturas com estes filtros' : 'Ainda não abriste nenhuma sala', profHistAberturas.length ? 'Experimenta limpar a pesquisa ou as datas.' : 'As tuas sessões de abertura de sala aparecem aqui.')); return;
   }
   rows.slice(0, 300).forEach(function(a){
     var tr = document.createElement('tr'); tr.innerHTML = '<td></td><td></td><td></td><td></td><td></td><td></td><td></td>';
@@ -7772,8 +8197,7 @@ function renderRsvTab_(){
     return true;
   });
   if (!rows.length){
-    var tr0 = document.createElement('tr'), td0 = document.createElement('td'); td0.colSpan = 7; td0.className = 'muted'; td0.textContent = list.length ? 'Sem resultados com estes filtros.' : 'Ainda não há reservas.';
-    tr0.appendChild(td0); tbody.appendChild(tr0); return;
+    tbody.appendChild(hexiEmptyRow_(7, list.length ? 'search' : 'empty', list.length ? 'Sem reservas neste filtro' : 'Ainda não há reservas', list.length ? 'Muda o estado ou pesquisa por outro docente/item.' : 'As reservas feitas pelos professores aparecem aqui.')); return;
   }
   rows.forEach(function(r){
     var tr = document.createElement('tr'); tr.innerHTML = '<td></td><td></td><td></td><td></td><td></td><td></td><td></td>';
@@ -7825,8 +8249,7 @@ function renderProfFb_(){
   if (prev && d.cabinets.some(function(c){ return c.id === prev; })) sel.value = prev;
   var tbody = document.querySelector('#pfb-table tbody'); tbody.innerHTML = '';
   if (!d.feedback.length){
-    var tr0 = document.createElement('tr'), td0 = document.createElement('td'); td0.colSpan = 6; td0.className = 'muted'; td0.textContent = 'Ainda não enviaste feedback.';
-    tr0.appendChild(td0); tbody.appendChild(tr0); return;
+    tbody.appendChild(hexiEmptyRow_(6, 'empty', 'Ainda não enviaste feedback', 'Se precisares de reportar uma falha ou sugerir melhorias, usa o formulário acima.')); return;
   }
   d.feedback.forEach(function(x){
     var tr = document.createElement('tr'); tr.innerHTML = '<td></td><td></td><td></td><td></td><td></td><td></td>';
@@ -8739,6 +9162,7 @@ function pcBoot_(){
         : 'Não foi possível ler este posto. Tenta outra vez.';
       document.getElementById('pc-pin-bloco').classList.add('hidden');
       document.getElementById('pc-ok').classList.add('hidden');
+      if (typeof hexiUpdatePc_ === 'function') hexiUpdatePc_('alert', 'Não consegui confirmar este posto. Verifica se o QR é válido.');
       return;
     }
     pcState.info = info;
@@ -8748,6 +9172,11 @@ function pcBoot_(){
     var est2 = document.getElementById('pc-estado');
     est2.textContent = pcEstadoTexto_(info);
     est2.className = 'notice' + ((!info.periodo && !info.aberta) ? ' late' : '');
+    if (typeof hexiUpdatePc_ === 'function'){
+      if (!info.periodo && !info.aberta) hexiUpdatePc_('attentive', 'A sala está fechada agora — pede a um professor para a abrir primeiro.');
+      else if (info.ocupadoPor) hexiUpdatePc_('alert', 'Posto ocupado por ' + info.ocupadoPor + '. Se entrares, a sessão anterior termina.');
+      else hexiUpdatePc_('welcome', 'Tudo pronto neste posto! Introduz o teu PIN pessoal para iniciar.');
+    }
     document.getElementById('pc-ok').classList.add('hidden');
     if (!cached){
       document.getElementById('pc-pin-bloco').classList.remove('hidden');
@@ -8762,6 +9191,7 @@ function pcBoot_(){
     var est3 = document.getElementById('pc-estado');
     est3.className = 'notice late';
     est3.textContent = 'Erro de ligação. Tenta outra vez.';
+    if (typeof hexiUpdatePc_ === 'function') hexiUpdatePc_('alert', 'Sem ligação ao servidor neste momento.');
   });
 }
 
@@ -8802,6 +9232,7 @@ function pcSubmeter_(){
     var sub = 'Termina automaticamente às ' + pcHora_(res.sessao.fimPrevisto) + '.';
     if (res.encerradas && res.encerradas.length) sub += ' A tua sessão anterior noutro computador foi fechada.';
     document.getElementById('pc-ok-sub').textContent = sub;
+    if (typeof hexiSetMood_ === 'function') hexiSetMood_(document.getElementById('pc-ok-hexi'), 'happy', true);
     playConfirmSound();
   }).catch(function(){
     pcBloquearTeclado_(false);
@@ -8977,6 +9408,7 @@ function pcProfIniciar_(a){
     document.getElementById('pc-terminar').classList.add('hidden');
     document.getElementById('pc-prof-nota').classList.remove('hidden');
     document.getElementById('pc-prof-sair-ok').classList.remove('hidden');
+    if (typeof hexiSetMood_ === 'function') hexiSetMood_(document.getElementById('pc-ok-hexi'), 'happy', true);
     playConfirmSound();
   }).catch(function(){ pcProf.busy = false; erro.textContent = 'Erro de ligação. Confirma se a sessão abriu antes de repetir.'; });
 }
@@ -9093,12 +9525,14 @@ function salaSwitchView_(view){
     if (viewMob) viewMob.classList.add('hidden');
     if (viewMesa) viewMesa.classList.remove('hidden');
     if (tag) tag.textContent = 'mesa do professor';
+    if (typeof hexiUpdateSala_ === 'function') hexiUpdateSala_('attentive', 'Acompanha os computadores ativos ou usa o teu PIN para abrir/fechar a sala.');
     var si = document.getElementById('sala-pin-input');
     if (si && si.focus) { try { si.focus(); } catch (e) {} }
   } else {
     if (viewMob) viewMob.classList.remove('hidden');
     if (viewMesa) viewMesa.classList.add('hidden');
     if (tag) tag.textContent = 'mobiliário da sala';
+    if (typeof hexiUpdateSala_ === 'function') hexiUpdateSala_('idle', 'Consulta aqui o mobiliário e o estado registado nesta sala.');
   }
 }
 
@@ -9227,6 +9661,7 @@ function salaBoot_(){
       if (vazio) { vazio.textContent = errTxt; vazio.classList.remove('hidden'); }
       document.getElementById('sala-pin-bloco').classList.add('hidden');
       document.getElementById('sala-sessoes').classList.add('hidden');
+      if (typeof hexiUpdateSala_ === 'function') hexiUpdateSala_('alert', errTxt);
       return;
     }
     salaState.info = info;
@@ -9242,6 +9677,12 @@ function salaBoot_(){
       est.textContent = salaEstadoTexto_(info);
       est.className = 'notice' + (info.aberta ? '' : ' late');
       salaSessoesPintar_(info);
+      if (typeof hexiUpdateSala_ === 'function'){
+        var nSess = (info.sessoes && info.sessoes.length) || 0;
+        if (info.aberta) hexiUpdateSala_('welcome', 'Sala aberta até às ' + pcHora_(info.abertura.fimPrevisto) + (nSess ? (' · ' + nSess + ' PC(s) em uso.') : '.'));
+        else if (info.periodo) hexiUpdateSala_('attentive', 'Aula ou clube em curso' + (nSess ? (' · ' + nSess + ' PC(s) em uso.') : '.'));
+        else hexiUpdateSala_('attentive', 'Sala fechada de momento. Introduz o teu PIN para a abrir.');
+      }
       if (!cached || !qMesa){
         document.getElementById('sala-pin-bloco').classList.remove('hidden');
         salaPintarDots_();
@@ -9252,6 +9693,9 @@ function salaBoot_(){
         var si = document.getElementById('sala-pin-input');
         if (si && si.focus) { try { si.focus(); } catch (e) {} }
       }
+    } else if (typeof hexiUpdateSala_ === 'function'){
+      var qtdMob = Array.isArray(info.mobiliario) ? info.mobiliario.length : 0;
+      hexiUpdateSala_(qtdMob ? 'happy' : 'empty', qtdMob ? (qtdMob + ' registo(s) de mobiliário nesta sala.') : 'Ainda não há mobiliário registado nesta sala.');
     }
   }).catch(function(){
     if (!cached) document.getElementById('sala-nome').textContent = 'Sala';
@@ -9259,6 +9703,7 @@ function salaBoot_(){
     document.getElementById('sala-estado').className = 'notice late';
     var sub = document.getElementById('sala-mob-sub');
     if (sub && !cached) sub.textContent = 'Erro de ligação ao servidor.';
+    if (typeof hexiUpdateSala_ === 'function') hexiUpdateSala_('alert', 'Erro de ligação ao servidor.');
   });
 }
 
@@ -9359,6 +9804,7 @@ function salaAbrir_(){
     document.getElementById('sala-ok').classList.remove('hidden');
     document.getElementById('sala-ok-msg').textContent = 'Sala aberta.';
     document.getElementById('sala-ok-sub').textContent = res.abertura.motivo + ' · fecha às ' + pcHora_(res.abertura.fimPrevisto) + '. Podes fechar antes, voltando a ler este QR.';
+    if (typeof hexiSetMood_ === 'function') hexiSetMood_(document.getElementById('sala-ok-hexi'), 'happy', true);
     playConfirmSound();
   }).catch(function(){ btn.disabled = false; erro.textContent = 'Erro de ligação. Tenta outra vez.'; });
 }
@@ -9382,6 +9828,7 @@ function salaFechar_(){
     document.getElementById('sala-ok-sub').textContent = res.sessoesFechadas
       ? res.sessoesFechadas + ' sessão(ões) terminada(s).'
       : 'Não havia sessões ativas.';
+    if (typeof hexiSetMood_ === 'function') hexiSetMood_(document.getElementById('sala-ok-hexi'), 'attentive', true);
   }).catch(function(){ btn.disabled = false; erro.textContent = 'Erro de ligação. Tenta outra vez.'; });
 }
 
@@ -9481,25 +9928,37 @@ function bugSessao_(){
 
 var bugLastFocus = null;
 var bugPedidoId = '';
+function bugHexi_(mood, text, isErr){
+  var bar = document.getElementById('bug-hexi-mini');
+  var av = document.getElementById('bug-hexi-avatar');
+  var p = document.getElementById('bug-hexi-text');
+  if (bar) bar.classList.toggle('is-err', !!isErr);
+  if (av && typeof hexiSetMood_ === 'function') hexiSetMood_(av, mood || 'attentive', !!isErr);
+  if (p && text) p.textContent = text;
+}
 function bugAbrir_(){
+  if (typeof hexiCloseHelp_ === 'function') hexiCloseHelp_();
   // Em browsers que não focam botões ao clicar (ex.: Safari), o foco fica no body:
-  // guarda o botão flutuante, para o devolver ao fechar.
-  bugLastFocus = (document.activeElement && document.activeElement !== document.body)
+  // guarda o botão flutuante de ajuda, para o devolver ao fechar.
+  bugLastFocus = (document.activeElement && document.activeElement !== document.body && document.activeElement.id !== 'bug-fab')
     ? document.activeElement
-    : document.getElementById('bug-fab');
+    : (document.getElementById('hexi-fab') || document.getElementById('bug-fab'));
   bugPedidoId = newClientId_();
   document.getElementById('bug-error').textContent = '';
-  document.getElementById('bug-modal').classList.remove('hidden');
+  bugHexi_('attentive', 'Conta-me o que falhou — registo o ecrã atual automaticamente para ajudar a resolver depressa.', false);
+  iosMorphOpen_(document.getElementById('bug-modal'));
   document.body.classList.add('em-modal-open');
   var t = document.getElementById('bug-msg');
   if (t && t.focus) t.focus();
 }
 function bugFechar_(){
+  var modal = document.getElementById('bug-modal');
   var terminado = !document.getElementById('bug-success').classList.contains('hidden');
-  document.getElementById('bug-modal').classList.add('hidden');
   document.body.classList.remove('em-modal-open');
-  if (terminado) bugReset_();
-  if (bugLastFocus && bugLastFocus.focus){ try{ bugLastFocus.focus(); }catch(e){} }
+  iosMorphClose_(modal, function(){
+    if (terminado) bugReset_();
+    if (bugLastFocus && bugLastFocus.focus){ try{ bugLastFocus.focus(); }catch(e){} }
+  }, 240);
 }
 function bugReset_(){
   document.getElementById('bug-msg').value = '';
@@ -9509,6 +9968,7 @@ function bugReset_(){
   document.getElementById('bug-success-ref').textContent = '';
   document.getElementById('bug-success').classList.add('hidden');
   document.getElementById('bug-form-wrap').classList.remove('hidden');
+  bugHexi_('attentive', 'Conta-me o que falhou — registo o ecrã atual automaticamente para ajudar a resolver depressa.', false);
   var btn = document.getElementById('bug-send'); btn.disabled = false; btn.textContent = 'Enviar relatório';
 }
 function bugEnviar_(){
@@ -9516,8 +9976,14 @@ function bugEnviar_(){
   var err = document.getElementById('bug-error');
   var msg = document.getElementById('bug-msg').value.trim();
   err.textContent = '';
-  if (msg.length < 10){ err.textContent = 'Descreve o problema com pelo menos 10 carateres.'; document.getElementById('bug-msg').focus(); return; }
+  if (msg.length < 10){
+    err.textContent = 'Descreve o problema com pelo menos 10 carateres.';
+    bugHexi_('alert', 'Preciso de pelo menos 10 carateres para perceber bem o que aconteceu.', true);
+    document.getElementById('bug-msg').focus();
+    return;
+  }
   btn.disabled = true; btn.textContent = 'A enviar…';
+  bugHexi_('attentive', 'A enviar o relatório para a coordenação…', false);
   var dados = {
     pedidoId: bugPedidoId,
     mensagem: msg,
@@ -9532,15 +9998,19 @@ function bugEnviar_(){
       err.textContent = (res && res.error === 'mensagem_curta') ? 'Descreve o problema com pelo menos 10 carateres.'
         : (res && res.error === 'demasiado_rapido') ? 'Foram enviados demasiados relatórios nos últimos segundos. Tenta daqui a um minuto.'
         : 'Não foi possível enviar o relatório. Tenta outra vez.';
+      bugHexi_('alert', 'Não consegui enviar agora — verifica a mensagem e tenta outra vez.', true);
       return;
     }
     document.getElementById('bug-form-wrap').classList.add('hidden');
     document.getElementById('bug-success').classList.remove('hidden');
     document.getElementById('bug-success-ref').textContent = res.duplicado ? 'Este relatório já tinha sido recebido.' : '';
+    var okHx = document.getElementById('bug-ok-hexi');
+    if (okHx && typeof hexiSetMood_ === 'function') hexiSetMood_(okHx, 'happy', true);
     var b = document.getElementById('bug-success-close'); if (b && b.focus) b.focus();
   }).catch(function(){
     btn.disabled = false; btn.textContent = 'Enviar relatório';
     err.textContent = 'Erro de ligação. O relatório não foi enviado.';
+    bugHexi_('alert', 'Sem ligação para enviar — tenta novamente daqui a pouco.', true);
   });
 }
 document.getElementById('bug-fab').addEventListener('click', bugAbrir_);
@@ -9769,8 +10239,7 @@ function hzRenderGrelha_(meus){
 function hzRenderTabela_(meus){
   var tbody = document.querySelector('#hz-table tbody'); tbody.innerHTML = '';
   if (!meus.length){
-    var tr0 = document.createElement('tr'), td0 = document.createElement('td'); td0.colSpan = 6; td0.className = 'muted'; td0.textContent = 'Esta sala não tem blocos de horário.';
-    tr0.appendChild(td0); tbody.appendChild(tr0); return;
+    tbody.appendChild(hexiEmptyRow_(6, 'empty', 'Esta sala não tem blocos de horário', 'Adiciona um bloco acima ou importa um ficheiro CSV de horários.')); return;
   }
   meus.slice().sort(function(x, y){ return (x.dia - y.dia) || (hzMin_(x.inicio) - hzMin_(y.inicio)); }).forEach(function(b){
     var tr = document.createElement('tr'); tr.innerHTML = '<td></td><td></td><td></td><td></td><td></td><td></td>';
@@ -10147,8 +10616,7 @@ function calRender_(){
   var tbody = document.querySelector('#cal-table tbody'); tbody.innerHTML = '';
   hzEl_('cal-todos').checked = false;
   if (!lista.length){
-    var tr0 = document.createElement('tr'), td0 = document.createElement('td'); td0.colSpan = 5; td0.className = 'muted'; td0.textContent = 'Não há dias sem aulas marcados.';
-    tr0.appendChild(td0); tbody.appendChild(tr0); calAtualizaBarra_(); return;
+    tbody.appendChild(hexiEmptyRow_(5, 'empty', 'Não há dias sem aulas marcados', 'Marca pausas letivas ou feriados para ajustar os prazos automáticos.')); calAtualizaBarra_(); return;
   }
   lista.forEach(function(d){
     var tr = document.createElement('tr'); tr.innerHTML = '<td></td><td></td><td></td><td></td><td></td>';
@@ -10339,14 +10807,14 @@ function openOfflineCacheModal_(preCabId){
       : 'Ainda não há material guardado em cache neste dispositivo.';
   }
   renderOfflineCache_();
-  modal.classList.remove('hidden');
+  iosMorphOpen_(modal);
   document.body.classList.add('em-modal-open');
 }
 function closeOfflineCacheModal_(){
   var modal = document.getElementById('offline-cache-modal');
   if (!modal || modal.classList.contains('hidden')) return;
-  modal.classList.add('hidden');
   document.body.classList.remove('em-modal-open');
+  iosMorphClose_(modal, null, 240);
 }
 function renderOfflineCache_(){
   var box = document.getElementById('offline-cache-list');
@@ -10355,9 +10823,12 @@ function renderOfflineCache_(){
   var cabId = (document.getElementById('offline-cache-cab') || {}).value || '';
   var q = fold((document.getElementById('offline-cache-search') || {}).value || '').trim();
   box.innerHTML = '';
+  var offAv = document.getElementById('offline-hexi-avatar');
+  var offTxt = document.getElementById('offline-hexi-text');
   if (!mc || !mc.itemsByCab){
-    var emp0 = document.createElement('p'); emp0.className = 'muted'; emp0.textContent = 'Ainda não há material guardado em cache neste dispositivo.';
-    box.appendChild(emp0);
+    if (offAv && typeof hexiSetMood_ === 'function') hexiSetMood_(offAv, 'alert', false);
+    if (offTxt) offTxt.textContent = 'Ainda não guardei nenhuma valência offline neste dispositivo.';
+    box.appendChild(hexiEmptyBlock_('empty', 'Sem material guardado em cache', 'Quando consultares valências com internet, os dados ficam guardados aqui para consulta offline.', { compact: true }));
     return;
   }
   var rows = [];
@@ -10372,10 +10843,13 @@ function renderOfflineCache_(){
   });
   rows.sort(function(a, b){ return fold(a.it.nome).localeCompare(fold(b.it.nome)); });
   if (!rows.length){
-    var emp = document.createElement('p'); emp.className = 'muted'; emp.textContent = 'Nenhum item encontrado na cache para este filtro.';
-    box.appendChild(emp);
+    if (offAv && typeof hexiSetMood_ === 'function') hexiSetMood_(offAv, 'search', false);
+    if (offTxt) offTxt.textContent = 'Não encontrei itens na cache com esse filtro.';
+    box.appendChild(hexiEmptyBlock_('search', 'Nenhum item encontrado na cache', 'Experimenta escolher outra valência ou limpar a pesquisa.', { compact: true }));
     return;
   }
+  if (offAv && typeof hexiSetMood_ === 'function') hexiSetMood_(offAv, 'attentive', false);
+  if (offTxt) offTxt.textContent = 'Modo offline ativo: a mostrar ' + rows.length + ' ' + (rows.length === 1 ? 'item guardado' : 'itens guardados') + ' neste dispositivo.';
   rows.slice(0, 150).forEach(function(r){
     var row = document.createElement('div'); row.className = 'offline-cache-item';
     var left = document.createElement('div');
@@ -10504,8 +10978,8 @@ function updateOfflineUi_(){
   var iosDone = document.getElementById('pwa-ios-done');
   function closeIos(){
     if (!iosModal || iosModal.classList.contains('hidden')) return;
-    iosModal.classList.add('hidden');
     document.body.classList.remove('em-modal-open');
+    iosMorphClose_(iosModal, null, 240);
   }
 
   if (closeBtn) closeBtn.addEventListener('click', function(){
@@ -10526,7 +11000,7 @@ function updateOfflineUi_(){
       return;
     }
     if (iosModal){
-      iosModal.classList.remove('hidden');
+      iosMorphOpen_(iosModal);
       document.body.classList.add('em-modal-open');
     }
   });
@@ -10569,16 +11043,24 @@ function currentTheme(){ return document.documentElement.getAttribute('data-them
 function applyTheme(t){
   document.documentElement.setAttribute('data-theme', t);
   try{ localStorage.setItem('cte-theme', t); } catch(e){ /* sem armazenamento: vale só nesta sessão */ }
-  var html = (t === 'dark' ? ICON_MOON : ICON_SUN) + '<span class="lbl">Tema ' + (t === 'dark' ? 'escuro' : 'claro') + '</span><span class="sw"></span>';
+  var iconHtml = (t === 'dark' ? ICON_MOON : ICON_SUN);
+  var lblText = 'Tema ' + (t === 'dark' ? 'escuro' : 'claro');
   var title = t === 'dark' ? 'Mudar para tema claro' : 'Mudar para tema escuro';
   ['theme-toggle', 'lp-theme-toggle'].forEach(function(id){
     var b = document.getElementById(id);
-    if (b){
-      b.innerHTML = html;
-      b.title = title;
-      b.setAttribute('aria-label', title);
-      b.setAttribute('aria-pressed', t === 'dark' ? 'true' : 'false');
+    if (!b) return;
+    var sw = b.querySelector('.sw');
+    var lbl = b.querySelector('.lbl');
+    var ic = b.querySelector('.ic');
+    if (!sw || !lbl || !ic){
+      b.innerHTML = iconHtml + '<span class="lbl">' + lblText + '</span><span class="sw"></span>';
+    } else {
+      ic.outerHTML = iconHtml;
+      lbl.textContent = lblText;
     }
+    b.title = title;
+    b.setAttribute('aria-label', title);
+    b.setAttribute('aria-pressed', t === 'dark' ? 'true' : 'false');
   });
 }
 applyTheme(currentTheme());
@@ -10596,23 +11078,28 @@ document.getElementById('theme-toggle').addEventListener('click', function(){
   }
   if (!btn || !drawer) return;
   function setOpen(open){
-    drawer.classList.toggle('hidden', !open);
+    if (open){
+      iosMorphOpen_(drawer);
+    } else {
+      iosMorphClose_(drawer, null, 170);
+    }
     btn.setAttribute('aria-expanded', open ? 'true' : 'false');
     btn.setAttribute('aria-label', open ? 'Fechar menu' : 'Abrir menu');
   }
   btn.addEventListener('click', function(e){
     e.stopPropagation();
-    setOpen(drawer.classList.contains('hidden'));
+    var isClosed = drawer.classList.contains('hidden') || drawer.classList.contains('is-closing');
+    setOpen(isClosed);
   });
   drawer.addEventListener('click', function(e){
     if (e.target && e.target.closest && e.target.closest('a')) setOpen(false);
   });
   document.addEventListener('click', function(e){
-    if (drawer.classList.contains('hidden')) return;
+    if (drawer.classList.contains('hidden') || drawer.classList.contains('is-closing')) return;
     if (!drawer.contains(e.target) && !btn.contains(e.target)) setOpen(false);
   });
   document.addEventListener('keydown', function(e){
-    if (e.key === 'Escape' && !drawer.classList.contains('hidden')) setOpen(false);
+    if (e.key === 'Escape' && !drawer.classList.contains('hidden') && !drawer.classList.contains('is-closing')) setOpen(false);
   });
 })();
 
@@ -10901,10 +11388,7 @@ function cmRenderPessoas_(){
   var list = all.filter(function(p){ return !q || fold(p.nome).indexOf(q) !== -1; });
   box.innerHTML = '';
   if (!list.length){
-    var e = document.createElement('div');
-    e.className = 'cm-empty';
-    e.textContent = all.length ? 'Sem resultados para esta pesquisa.' : 'Não há utilizadores ativos com email válido.';
-    box.appendChild(e);
+    box.appendChild(hexiEmptyBlock_('search', all.length ? 'Sem resultados para esta pesquisa' : 'Sem destinatários elegíveis', all.length ? 'Tenta outro nome na caixa de pesquisa acima.' : 'Não há utilizadores ativos com email válido.', { compact: true }));
   } else {
     list.forEach(function(p){
       var lab = document.createElement('label');
@@ -11000,7 +11484,7 @@ function cmRenderInfo_(){
   var cnt = cmEl_('cm-dest-count');
   if (cnt) cnt.textContent = total ? (n + ' de ' + total + (n === 1 ? ' selecionado' : ' selecionados')) : '—';
   var box = cmEl_('cm-signature-box');
-  if (box && i.assinaturaHtml) box.innerHTML = i.assinaturaHtml;
+  if (box && i.assinaturaHtml) box.innerHTML = sanitizeEmailHtml_(i.assinaturaHtml);
 }
 
 function cmValues_(){
@@ -11539,7 +12023,7 @@ function openAdminMoreSheet_(){
   var btn = document.getElementById('nav-more-btn');
   if (!sheet) return;
   renderAdminMoreSheet_();
-  sheet.classList.remove('hidden');
+  iosMorphOpen_(sheet);
   if (btn) btn.setAttribute('aria-expanded', 'true');
   document.body.classList.add('em-modal-open');
 }
@@ -11547,9 +12031,9 @@ function closeAdminMoreSheet_(){
   var sheet = document.getElementById('admin-more-sheet');
   var btn = document.getElementById('nav-more-btn');
   if (!sheet || sheet.classList.contains('hidden')) return;
-  sheet.classList.add('hidden');
   if (btn) btn.setAttribute('aria-expanded', 'false');
   document.body.classList.remove('em-modal-open');
+  iosMorphClose_(sheet, null, 240);
 }
 (function initAdminMoreSheet_(){
   var moreBtn = document.getElementById('nav-more-btn');
@@ -11654,11 +12138,21 @@ function parseSafeQrRoute_(raw){
   } catch (e){ return null; }
 }
 
-function setQrStatus_(msg, isErr){
+function setQrStatus_(msg, isErr, isOk){
   var el = document.getElementById('qr-scan-status');
-  if (!el) return;
-  el.textContent = msg;
-  el.classList.toggle('is-err', !!isErr);
+  var bar = document.getElementById('qr-hexi-mini');
+  var av = document.getElementById('qr-hexi-avatar');
+  if (el){
+    el.textContent = msg;
+    el.classList.toggle('is-err', !!isErr);
+  }
+  if (bar){
+    bar.classList.toggle('is-err', !!isErr);
+    bar.classList.toggle('is-ok', !!isOk && !isErr);
+  }
+  if (av && typeof hexiSetMood_ === 'function'){
+    hexiSetMood_(av, isErr ? 'alert' : (isOk ? 'happy' : 'attentive'), !!isOk);
+  }
 }
 
 function stopQrStream_(){
@@ -11686,7 +12180,7 @@ function handleDecodedQr_(raw){
   var vp = document.getElementById('qr-viewport');
   if (vp) vp.classList.add('is-ok');
   playQrSuccessFeedback_();
-  setQrStatus_('Código reconhecido! A abrir…', false);
+  setQrStatus_('Código reconhecido! A abrir…', false, true);
   QR_SCAN.redirectTimer = setTimeout(function(){
     QR_SCAN.redirectTimer = 0;
     window.location.href = target;
@@ -11814,7 +12308,7 @@ function openQrScanner_(){
   QR_SCAN.facingMode = 'environment';
   QR_SCAN.deviceId = '';
   QR_SCAN.devices = [];
-  modal.classList.remove('hidden');
+  iosMorphOpen_(modal);
   document.body.classList.add('em-modal-open');
   startQrCamera_();
 }
@@ -11830,8 +12324,8 @@ function closeQrScanner_(){
   if (switchBtn) switchBtn.classList.add('hidden');
   var modal = document.getElementById('qr-scan-modal');
   if (!modal || modal.classList.contains('hidden')) return;
-  modal.classList.add('hidden');
   document.body.classList.remove('em-modal-open');
+  iosMorphClose_(modal, null, 240);
 }
 
 (function initQrScannerUi_(){
@@ -11909,6 +12403,1181 @@ function closeQrScanner_(){
       }).catch(function(){ setQrStatus_('Erro ao carregar o leitor de QR.', true); });
     });
   }
+})();
+
+/* ============================================================
+   HEXI — Mascote geométrica viva e personalização leve (pt-PT)
+   Deriva saudações, humores, estatísticas leves e dicas contextuais
+   exclusivamente dos dados já presentes na sessão (zero pedidos extra).
+   ============================================================ */
+var HEXI_SVG_INNER = '<svg viewBox="0 0 512 512" shape-rendering="geometricPrecision" focusable="false"><g class="hexi-inner"><path class="hexi-body" fill="#2C6AE5" stroke="#1E4DB8" stroke-opacity="0.32" stroke-width="4" d="M240 38 Q256 28 272 38 L446 138 Q462 148 462 166 L462 346 Q462 364 446 374 L272 474 Q256 484 240 474 L66 374 Q50 364 50 346 L50 166 Q50 148 66 138 Z"/><path class="hexi-sheen" fill="none" stroke="#FFFFFF" stroke-opacity="0.32" stroke-width="11" stroke-linecap="round" d="M104 150 L242 70 Q256 62 270 70 L408 150"/><rect class="hexi-visor-bg" fill="#060E29" stroke="#FFFFFF" stroke-opacity="0.16" stroke-width="5" x="110" y="182" width="292" height="106" rx="53"/><path class="hexi-visor-glint" fill="none" stroke="#FFFFFF" stroke-opacity="0.14" stroke-width="7" stroke-linecap="round" d="M168 197 H344"/><g class="hexi-eye-group"><rect class="hexi-eye" fill="#FBBF24" x="150" y="203" width="64" height="64" rx="18"/><circle class="hexi-eye-glint" fill="#FEF3C7" cx="171" cy="223" r="9"/></g><rect class="hexi-wink" fill="#FFFFFF" x="280" y="220" width="80" height="30" rx="15"/><path class="hexi-smile" fill="none" stroke="#FFFFFF" stroke-width="24" stroke-linecap="round" d="M214 334 A44 44 0 0 0 298 334"/></g></svg>';
+var HEXI_VISITS_KEY = 'cte-hexi-visits-v1';
+var HEXI_INTRO_KEY = 'cte-hexi-intro-v1';
+var hexiTipIdx_ = {};
+var hexiLastKioskVisit_ = '';
+var hexiLastProfVisit_ = '';
+
+function hexiFirstName_(nome){
+  var s = String(nome || '').trim();
+  if (!s) return '';
+  s = s.replace(/^(prof\.?a?|dr\.?a?|eng\.?a?)\s+/i, '').trim();
+  var part = s.split(/\s+/)[0] || '';
+  return part.replace(/[,:;!?]+$/g, '');
+}
+function hexiSaudacaoHora_(){
+  var h = new Date().getHours();
+  if (h < 12) return { txt: 'Bom dia', periodo: 'manha' };
+  if (h < 20) return { txt: 'Boa tarde', periodo: 'tarde' };
+  return { txt: 'Boa noite', periodo: 'noite' };
+}
+function hexiSetMood_(el, mood, replay){
+  if (!el) return;
+  if (replay){
+    el.setAttribute('data-mood', '');
+    void el.offsetWidth;
+  }
+  el.setAttribute('data-mood', mood || 'idle');
+}
+function hexiPokeEl_(el){
+  if (!el) return;
+  el.classList.remove('hexi-poke');
+  void el.offsetWidth;
+  el.classList.add('hexi-poke');
+  clearTimeout(el._pokeT);
+  el._pokeT = setTimeout(function(){ el.classList.remove('hexi-poke'); }, 450);
+}
+function hexiEmptyBlock_(mood, title, body, opts){
+  var box = document.createElement('div');
+  box.className = 'hexi-empty' + ((opts && opts.compact) ? ' hexi-empty--compact' : '');
+  var av = document.createElement('span');
+  av.className = 'hexi-avatar';
+  av.setAttribute('data-hexi-poke', '');
+  av.setAttribute('data-mood', mood || 'empty');
+  av.setAttribute('aria-hidden', 'true');
+  av.innerHTML = HEXI_SVG_INNER;
+  box.appendChild(av);
+  if (title){
+    var st = document.createElement('strong');
+    st.textContent = title;
+    box.appendChild(st);
+  }
+  if (body){
+    var p = document.createElement('p');
+    p.textContent = body;
+    box.appendChild(p);
+  }
+  return box;
+}
+function hexiEmptyRow_(colSpan, mood, title, body){
+  var tr = document.createElement('tr');
+  var td = document.createElement('td');
+  td.colSpan = colSpan || 1;
+  td.className = 'hexi-empty-cell';
+  td.appendChild(hexiEmptyBlock_(mood || 'empty', title, body, { compact: true }));
+  tr.appendChild(td);
+  return tr;
+}
+function hexiRenderChips_(wrap, chips){
+  if (!wrap) return;
+  wrap.innerHTML = '';
+  (chips || []).forEach(function(ch){
+    var el = document.createElement(typeof ch.onClick === 'function' ? 'button' : 'span');
+    el.className = 'hexi-chip' + (ch.cls ? ' ' + ch.cls : '');
+    if (el.tagName === 'BUTTON'){
+      el.type = 'button';
+      el.addEventListener('click', ch.onClick);
+    }
+    el.textContent = ch.label;
+    wrap.appendChild(el);
+  });
+}
+function hexiTrackVisit_(scopeKey){
+  if (!scopeKey) return null;
+  try{
+    var raw = localStorage.getItem(HEXI_VISITS_KEY);
+    var map = raw ? JSON.parse(raw) : {};
+    if (!map || typeof map !== 'object') map = {};
+    var hoje = new Date().toISOString().slice(0, 10);
+    var rec = map[scopeKey] || { dia: hoje, hojeCount: 0, total: 0 };
+    if (rec.dia === hoje){
+      rec.hojeCount = (Number(rec.hojeCount) || 0) + 1;
+    } else {
+      rec.dia = hoje;
+      rec.hojeCount = 1;
+    }
+    rec.total = (Number(rec.total) || 0) + 1;
+    map[scopeKey] = rec;
+    localStorage.setItem(HEXI_VISITS_KEY, JSON.stringify(map));
+    return rec;
+  } catch (e){
+    return null;
+  }
+}
+
+function renderLandingHexi_(){
+  var titleEl = document.getElementById('lp-hexi-title');
+  var subEl = document.getElementById('lp-hexi-sub');
+  var bar = document.getElementById('lp-hexi-bar');
+  if (!titleEl || !subEl || !bar) return;
+  var s = hexiSaudacaoHora_();
+  var av = bar.querySelector('.hexi-avatar');
+  if (s.periodo === 'manha'){
+    titleEl.textContent = s.txt + '! Sou o Hexi.';
+    subEl.textContent = 'Pronto para mais um dia no CTE? Aponta ao QR e começa num instante.';
+    hexiSetMood_(av, 'welcome', false);
+  } else if (s.periodo === 'tarde'){
+    titleEl.textContent = s.txt + '! Sou o Hexi.';
+    subEl.textContent = 'Precisas de material ou de um posto de trabalho? Está tudo à distância de um toque.';
+    hexiSetMood_(av, 'welcome', false);
+  } else {
+    titleEl.textContent = s.txt + '! Sou o Hexi.';
+    subEl.textContent = 'A fechar o dia? Dá uma olhada rápida às devoluções antes de sair.';
+    hexiSetMood_(av, 'idle', false);
+  }
+}
+
+function renderKioskHexi_(isNewEntry){
+  var card = document.getElementById('kiosk-hexi-card');
+  var av = document.getElementById('kiosk-hexi-avatar');
+  var titleEl = document.getElementById('kiosk-hexi-title');
+  var subEl = document.getElementById('kiosk-hexi-sub');
+  var chipsWrap = document.getElementById('kiosk-hexi-chips');
+  if (!card || !kioskData || !kioskData.user) return;
+
+  var s = hexiSaudacaoHora_();
+  var nome = hexiFirstName_(kioskData.user.nome);
+  var holdings = Array.isArray(kioskData.holdings) ? kioskData.holdings : [];
+  var late = holdings.filter(function(h){ return h.atraso; });
+  var devHoje = Array.isArray(kioskData.devolvidosHoje) ? kioskData.devolvidosHoje : [];
+  var pendentes = (Array.isArray(kioskData.pedidos) ? kioskData.pedidos : []).filter(function(p){ return p.estado === 'pendente'; });
+
+  titleEl.textContent = nome ? (s.txt + ', ' + nome + '!') : (s.txt + '!');
+
+  if (late.length){
+    card.setAttribute('data-tone', 'alert');
+    subEl.textContent = late.length === 1
+      ? 'Tens 1 item em atraso — devolve-o primeiro para ficar tudo direitinho.'
+      : ('Tens ' + late.length + ' itens em atraso — devolve-os primeiro quando puderes.');
+    hexiSetMood_(av, 'alert', !!isNewEntry);
+  } else if (kioskState.returnOnly){
+    card.setAttribute('data-tone', 'info');
+    subEl.textContent = holdings.length
+      ? 'Esta valência está só em modo devolução. Deixa aqui o que já não precisas.'
+      : 'Sem material por devolver nesta valência. Obrigado!';
+    hexiSetMood_(av, holdings.length ? 'attentive' : 'happy', !!isNewEntry);
+  } else if (!holdings.length){
+    card.setAttribute('data-tone', 'happy');
+    subEl.textContent = 'Tudo em dia por aqui! Que precisas para a aula?';
+    hexiSetMood_(av, isNewEntry ? 'welcome' : 'happy', !!isNewEntry);
+  } else {
+    card.setAttribute('data-tone', 'info');
+    subEl.textContent = 'Bom ritmo! Tens ' + holdings.length + ' ' + (holdings.length === 1 ? 'item contigo' : 'itens contigo') + ' dentro do prazo.';
+    hexiSetMood_(av, isNewEntry ? 'welcome' : 'idle', !!isNewEntry);
+  }
+
+  var chips = [];
+  if (late.length) chips.push({ label: '⏰ ' + late.length + ' em atraso', cls: 'is-warn', onClick: showReturnView });
+  if (holdings.length) chips.push({ label: '📦 ' + holdings.length + ' em uso', cls: late.length ? 'is-amber' : '', onClick: showReturnView });
+  else chips.push({ label: '✓ Sem atrasos', cls: 'is-ok' });
+  if (devHoje.length) chips.push({ label: '↩️ ' + devHoje.length + (devHoje.length === 1 ? ' devolvido hoje' : ' devolvidos hoje'), cls: 'is-ok' });
+  if (pendentes.length) chips.push({ label: '⏳ ' + pendentes.length + (pendentes.length === 1 ? ' pedido pendente' : ' pedidos pendentes'), cls: 'is-amber' });
+
+  var visitKey = 'kiosk:' + String(kioskData.user.role || 'aluno') + ':' + String(nome || 'user').toLowerCase();
+  if (isNewEntry && hexiLastKioskVisit_ !== kioskState.token){
+    hexiLastKioskVisit_ = kioskState.token;
+    var rec = hexiTrackVisit_(visitKey);
+    if (rec && rec.hojeCount > 1) chips.push({ label: '👋 ' + rec.hojeCount + '.ª visita hoje', cls: 'is-visit' });
+  }
+  hexiRenderChips_(chipsWrap, chips);
+}
+
+function hexiUpdateDone_(kind){
+  var msgEl = document.getElementById('done-msg');
+  var av = document.getElementById('done-hexi-avatar');
+  var wrap = document.getElementById('hexi-done-wrap');
+  var nome = (kioskData && kioskData.user) ? hexiFirstName_(kioskData.user.nome) : '';
+  var sufixo = nome ? (', ' + nome + '!') : '!';
+  if (msgEl){
+    if (kind === 'devolucao') msgEl.textContent = 'Devolvido e arrumado' + sufixo;
+    else if (kind === 'consumo') msgEl.textContent = 'Consumo registado' + sufixo;
+    else if (kind === 'levantamento') msgEl.textContent = 'Boa aula' + sufixo;
+    else if (kind === 'dano') msgEl.textContent = 'Obrigado por avisares' + sufixo;
+    else if (kind === 'pedido') msgEl.textContent = 'Pedido enviado' + sufixo;
+    else msgEl.textContent = 'Movimento registado' + sufixo;
+  }
+  if (wrap){
+    wrap.setAttribute('data-kind', kind || 'movimento');
+    wrap.classList.remove('is-animating');
+    void wrap.offsetWidth;
+    wrap.classList.add('is-animating');
+  }
+  hexiSetMood_(av, kind === 'dano' ? 'attentive' : 'happy', true);
+}
+
+function renderProfHexi_(d, late, todayList, res, expSalas){
+  var card = document.getElementById('prof-hexi-card');
+  var av = document.getElementById('prof-hexi-avatar');
+  var titleEl = document.getElementById('prof-hexi-title');
+  var subEl = document.getElementById('prof-hexi-sub');
+  var chipsWrap = document.getElementById('prof-hexi-chips');
+  if (!card || !d) return;
+
+  var s = hexiSaudacaoHora_();
+  var nome = hexiFirstName_((d.user && d.user.nome) || (profState && profState.loginNome) || '');
+  var nLate = (late && late.length) || 0;
+  var nToday = (todayList && todayList.length) || 0;
+  var nRes = (res && res.length) || 0;
+  var nExp = (expSalas && expSalas.length) || 0;
+  var nMine = (d.holdings && d.holdings.length) || 0;
+
+  titleEl.textContent = nome ? (s.txt + ', ' + nome + '!') : (s.txt + '!');
+
+  var alertBanner = document.getElementById('prof-hexi-proactive-alert');
+  if (alertBanner){
+    if (nLate > 0 || nToday > 0){
+      alertBanner.classList.remove('hidden');
+      alertBanner.className = 'hexi-proactive-banner ' + (nLate > 0 ? 'is-late' : 'is-today');
+      var topRow = document.createElement('div'); topRow.className = 'hexi-proactive-main';
+      var aAvatar = document.createElement('span'); aAvatar.className = 'hexi-avatar';
+      aAvatar.setAttribute('data-mood', nLate > 0 ? 'alert' : 'attentive');
+      aAvatar.innerHTML = HEXI_SVG_INNER;
+      var aText = document.createElement('div'); aText.className = 'hexi-proactive-text';
+      var aStrong = document.createElement('strong');
+      var aDesc = document.createElement('p');
+
+      if (nLate > 0){
+        aStrong.textContent = '🚨 Alerta do Hexi: Tens ' + nLate + (nLate === 1 ? ' item em atraso!' : ' itens em atraso!');
+        var lateNames = late.slice(0, 3).map(function(x){ return x.nome; }).join(', ');
+        aDesc.textContent = 'O prazo de devolução já terminou (' + lateNames + (nLate > 3 ? ' e mais…' : '') + '). Podes devolver de imediato ou prolongar o prazo.';
+      } else {
+        aStrong.textContent = '⏰ Atenção aos prazos: ' + nToday + (nToday === 1 ? ' item termina hoje!' : ' itens terminam hoje!');
+        var todayNames = todayList.slice(0, 3).map(function(x){ return x.nome; }).join(', ');
+        aDesc.textContent = 'Lembra-te de devolver no quiosque ou aqui no painel (' + todayNames + (nToday > 3 ? ' e mais…' : '') + ').';
+      }
+      aText.appendChild(aStrong);
+      aText.appendChild(aDesc);
+      topRow.appendChild(aAvatar);
+      topRow.appendChild(aText);
+
+      var btnRow = document.createElement('div'); btnRow.className = 'hexi-proactive-actions';
+      var devBtn = document.createElement('button'); devBtn.type = 'button'; devBtn.className = 'btn amber btn-sm';
+      devBtn.textContent = '↩️ Devolver selecionados';
+      devBtn.addEventListener('click', function(){ profGoTab_('mine', 'material'); });
+      btnRow.appendChild(devBtn);
+
+      var scanBtn = document.createElement('button'); scanBtn.type = 'button'; scanBtn.className = 'btn secondary btn-sm';
+      scanBtn.textContent = '📸 Leitura contínua QR';
+      scanBtn.addEventListener('click', function(){ if (typeof openMultiScan_ === 'function') openMultiScan_(); });
+      btnRow.appendChild(scanBtn);
+
+      var extBtn = document.createElement('button'); extBtn.type = 'button'; extBtn.className = 'btn secondary btn-sm';
+      extBtn.textContent = '⏱ Prolongar prazos (+7 dias)';
+      extBtn.addEventListener('click', function(){
+        if (!confirm('Prolongar em 7 dias todos os itens com prazo a terminar ou em atraso (' + (nLate + nToday) + ' itens)?')) return;
+        var toExtend = late.concat(todayList);
+        if (typeof profBatchProlongar_ === 'function') profBatchProlongar_(toExtend, 7);
+      });
+      btnRow.appendChild(extBtn);
+
+      alertBanner.innerHTML = '';
+      alertBanner.appendChild(topRow);
+      alertBanner.appendChild(btnRow);
+    } else {
+      alertBanner.classList.add('hidden');
+      alertBanner.innerHTML = '';
+    }
+  }
+
+  if (nExp || nLate){
+    card.setAttribute('data-tone', 'alert');
+    var partes = [];
+    if (nExp) partes.push(nExp + (nExp === 1 ? ' sala expirada' : ' salas expiradas'));
+    if (nLate) partes.push(nLate + (nLate === 1 ? ' devolução em atraso' : ' devoluções em atraso'));
+    subEl.textContent = 'Atenção: há ' + partes.join(' e ') + ' a necessitar de ação.';
+    hexiSetMood_(av, 'alert', false);
+  } else if (nToday || nRes){
+    card.setAttribute('data-tone', 'info');
+    subEl.textContent = 'Dia organizado: ' + nToday + ' para devolver hoje e ' + nRes + (nRes === 1 ? ' reserva ativa.' : ' reservas ativas.');
+    hexiSetMood_(av, 'attentive', false);
+  } else {
+    card.setAttribute('data-tone', 'happy');
+    subEl.textContent = 'Tudo sob controlo hoje! Bom trabalho nas aulas.';
+    hexiSetMood_(av, 'welcome', false);
+  }
+
+  var chips = [];
+  if (nLate) chips.push({ label: '⏰ ' + nLate + ' em atraso', cls: 'is-warn', onClick: function(){ profGoTab_('mine', 'material'); } });
+  if (nToday) chips.push({ label: '📅 ' + nToday + ' termina hoje', cls: 'is-amber', onClick: function(){ profGoTab_('mine', 'material'); } });
+  if (nRes) chips.push({ label: '🗓️ ' + nRes + (nRes === 1 ? ' reserva' : ' reservas'), onClick: function(){ profGoTab_('res', 'minhas'); } });
+  if (nMine) chips.push({ label: '📦 ' + nMine + ' comigo', onClick: function(){ profGoTab_('mine', 'material'); } });
+  if (!nLate && !nExp) chips.push({ label: '✓ Sem atrasos', cls: 'is-ok' });
+
+  var visitKey = 'prof:' + String(nome || 'docente').toLowerCase();
+  if (profState && profState.token && hexiLastProfVisit_ !== profState.token){
+    hexiLastProfVisit_ = profState.token;
+    var rec = hexiTrackVisit_(visitKey);
+    if (rec && rec.hojeCount > 1) chips.push({ label: '👋 ' + rec.hojeCount + '.ª visita hoje', cls: 'is-visit' });
+  }
+  hexiRenderChips_(chipsWrap, chips);
+}
+
+function renderAdminHexi_(low, out, dmg, late, preq, aberturasExp, sessoesAtivas){
+  var card = document.getElementById('admin-hexi-card');
+  var av = document.getElementById('admin-hexi-avatar');
+  var titleEl = document.getElementById('admin-hexi-title');
+  var subEl = document.getElementById('admin-hexi-sub');
+  var chipsWrap = document.getElementById('admin-hexi-chips');
+  if (!card) return;
+
+  var s = hexiSaudacaoHora_();
+  var nExp = (aberturasExp && aberturasExp.length) || 0;
+  var nLate = (late && late.length) || 0;
+  var nReq = (preq && preq.length) || 0;
+  var nDmg = (dmg && dmg.length) || 0;
+  var nLow = (low && low.length) || 0;
+  var nOut = (out && out.length) || 0;
+  var nSess = (sessoesAtivas && sessoesAtivas.length) || 0;
+
+  titleEl.textContent = s.txt + ', coordenação!';
+
+  if (nExp || nLate){
+    card.setAttribute('data-tone', 'alert');
+    var partes = [];
+    if (nExp) partes.push(nExp + (nExp === 1 ? ' sala expirada com PCs' : ' salas expiradas com PCs'));
+    if (nLate) partes.push(nLate + (nLate === 1 ? ' devolução em atraso' : ' devoluções em atraso'));
+    subEl.textContent = 'Prioridades de hoje: ' + partes.join(' e ') + '.';
+    hexiSetMood_(av, 'alert', false);
+  } else if (nReq || nDmg || nLow){
+    card.setAttribute('data-tone', 'info');
+    subEl.textContent = 'Sem atrasos críticos — tens ' + (nReq + nDmg + nLow) + ' ponto(s) para acompanhar no inventário.';
+    hexiSetMood_(av, 'attentive', false);
+  } else {
+    card.setAttribute('data-tone', 'happy');
+    subEl.textContent = 'Inventário, salas e devoluções tudo em dia neste momento.';
+    hexiSetMood_(av, 'welcome', false);
+  }
+
+  var chips = [];
+  if (nExp) chips.push({ label: '⚠️ ' + nExp + (nExp === 1 ? ' sala expirada' : ' salas expiradas'), cls: 'is-warn', onClick: function(){ goTab_('pcs', 'tempo_real'); } });
+  if (nLate) chips.push({ label: '⏰ ' + nLate + ' em atraso', cls: 'is-warn', onClick: function(){ goTab_('stock', 'devolver'); } });
+  if (nReq) chips.push({ label: '⏳ ' + nReq + (nReq === 1 ? ' pedido' : ' pedidos'), cls: 'is-amber', onClick: function(){ goTab_('req'); } });
+  if (nDmg) chips.push({ label: '🛠️ ' + nDmg + (nDmg === 1 ? ' avaria' : ' avarias'), cls: 'is-amber', onClick: function(){ goTab_('dmg'); } });
+  if (nLow) chips.push({ label: '📉 ' + nLow + ' stock baixo', cls: 'is-amber', onClick: function(){ goTab_('stock', 'atual'); } });
+  if (nSess) chips.push({ label: '💻 ' + nSess + ' PC(s) em uso', onClick: function(){ goTab_('pcs', 'tempo_real'); } });
+  if (!nExp && !nLate && !nReq && !nDmg){
+    chips.push({ label: nOut ? ('📦 ' + nOut + ' em empréstimo') : '✓ Tudo em ordem', cls: 'is-ok', onClick: function(){ if (nOut) goTab_('stock', 'devolver'); } });
+  }
+  hexiRenderChips_(chipsWrap, chips);
+}
+
+function hexiUpdatePc_(mood, text){
+  var av = document.getElementById('pc-hexi-avatar');
+  var p = document.getElementById('pc-hexi-text');
+  if (av && mood) hexiSetMood_(av, mood, false);
+  if (p && text) p.textContent = text;
+}
+function hexiUpdateSala_(mood, text){
+  var av = document.getElementById('sala-hexi-avatar');
+  var p = document.getElementById('sala-hexi-text');
+  if (av && mood) hexiSetMood_(av, mood, false);
+  if (p && text) p.textContent = text;
+}
+
+var HEXI_TIPS = {
+  landing: {
+    label: 'Página inicial',
+    tips: [
+      'Digitaliza qualquer código QR de valências, computadores ou salas com a câmara do telemóvel para abrir logo o ecrã correspondente.',
+      'Usa o leitor QR integrado na aplicação (botão principal) para ler QR codes impressos sem precisar de instalar nenhuma app externa.',
+      'Professores e administradores podem aceder aos respetivos painéis dedicados através dos botões no fundo ou menus de topo.',
+      'O Hexi está sempre pronto a ajudar: clica no botão flutuante de ajuda em qualquer página para ver dicas específicas e reportar problemas.',
+      'A aplicação funciona offline e guarda em cache os últimos dados consultados para consulta rápida mesmo sem rede.'
+    ]
+  },
+  picker: {
+    label: 'Escolher valência',
+    tips: [
+      'Seleciona a valência ou armário onde se encontra o material que pretendes requisitar ou devolver.',
+      'Se o código QR do armário estiver danificado ou ilegível, podes escolher a valência manualmente nesta lista.',
+      'Após escolher a valência, ser-te-á pedido o teu PIN pessoal de acesso.',
+      'Podes pesquisar por nome para encontrar rapidamente a bancada ou armário desejado.'
+    ]
+  },
+  pin: {
+    label: 'Entrada com PIN',
+    tips: [
+      'O teu PIN pessoal de 4 a 6 dígitos é a tua chave digital para todas as valências, computadores e quiosques do CTE.',
+      'Nunca partilhes o teu PIN com outros utilizadores. Se suspeitarem que foi comprometido, pede à coordenação para o alterar.',
+      'Se não te lembrares do teu PIN, contacta um professor ou a coordenação do CTE (Professora Ana Margarida Oliveira) para o repor.',
+      'O PIN funciona em qualquer terminal autorizado do Centro Tecnológico Especializado.'
+    ]
+  },
+  kiosk: {
+    label: 'Quiosque',
+    tips: [
+      'Podes utilizar a barra de pesquisa rápida para encontrar qualquer equipamento ou consumível digitando parte do nome.',
+      'Lembra-te de devolver sempre o material logo após o uso para que fique disponível para os teus colegas e turmas seguintes.',
+      'Se detetares algum dano ou avaria num equipamento devolvido, podes assinalá-lo no próprio dia no separador "Devolvidos hoje".',
+      'O quiosque fecha a sessão automaticamente após alguns segundos de inatividade para proteger a tua conta.',
+      'Usa o filtro por categorias ou favoritos (★) para navegar mais depressa pelo inventário do laboratório.'
+    ]
+  },
+  done: {
+    label: 'Confirmação',
+    tips: [
+      'Operação concluída com sucesso! Podes iniciar um novo movimento ou deixar o quiosque regressar ao ecrã inicial.',
+      'Certifica-te de que o material requisitado ou devolvido ficou devidamente arrumado no respetivo local.',
+      'Consulta o teu painel pessoal ou o resumo do quiosque para confirmar que todos os itens constam corretamente na tua conta.'
+    ]
+  },
+  pc: {
+    label: 'Posto de trabalho',
+    tips: [
+      'Lê o código QR afixado no posto de trabalho e introduz o teu PIN para registar a sessão neste computador.',
+      'No final da aula ou do trabalho, clica sempre em terminar sessão para libertar o posto para o próximo aluno.',
+      'As sessões nos PCs registam automaticamente a ocupação em tempo real no painel de administração e das salas.'
+    ]
+  },
+  sala: {
+    label: 'Ecrã da sala',
+    tips: [
+      'Este ecrã apresenta em tempo real os postos ocupados e o estado atual de abertura ou fecho da sala.',
+      'Se precisares de abrir a sala fora do horário habitual, contacta um professor ou a coordenação do CTE.',
+      'Podes acompanhar o histórico de aberturas de sala e o estado de utilização das bancadas com total transparência.'
+    ]
+  },
+  prof: {
+    label: 'Área do professor',
+    tips: [
+      'O cartão do Hexi no topo resume o teu dia: quantidade de itens contigo, empréstimos em atraso e reservas ativas.',
+      'Clica em qualquer pílula de alerta no cartão para saltar diretamente para os detalhes correspondentes.',
+      'Usa a Área do Professor para planear e gerir em autonomia todos os recursos das tuas turmas e oficinas.',
+      'Cria conjuntos de material em "Turmas e Kits" para agilizar requisições complexas em segundos.'
+    ]
+  },
+  'prof:home': {
+    label: 'Professor · Início',
+    tips: [
+      'O cartão de resumo do Hexi dá-te acesso imediato às tuas pendências: devoluções para hoje, atrasos e reservas ativas.',
+      'Clica em qualquer indicador rápido para seres redirecionado instantaneamente para a respetiva gestão.',
+      'Consulta os avisos recentes e o estado geral das tuas turmas sem sair da página inicial.'
+    ]
+  },
+  'prof:inv': {
+    label: 'Professor · Inventário & Kits',
+    tips: [
+      'Em "Turmas e Kits" podes criar conjuntos de material agrupados (ex.: Kits de Arduino para o 10.º ano) para requisitar tudo de uma só vez.',
+      'Clica na estrela (★) junto a qualquer equipamento para o adicionar aos teus favoritos e filtrá-lo instantaneamente.',
+      'Consulta a disponibilidade em tempo real antes de avançar com requisições para grandes grupos de alunos.',
+      'Pesquisa por valência ou tipo de equipamento para encontrar rapidamente o que precisas para a tua aula prática.'
+    ]
+  },
+  'prof:res': {
+    label: 'Professor · Reservas',
+    tips: [
+      'Marca reservas com antecedência na grelha semanal para garantir que o material está disponível na aula pretendida.',
+      'Podes cancelar reservas ativas diretamente na tabela caso o plano de aulas seja alterado.',
+      'Evita sobreposições consultando o calendário de ocupação antes de confirmar a marcação de equipamentos partilhados.'
+    ]
+  },
+  'prof:mine': {
+    label: 'Professor · O meu material',
+    tips: [
+      'Visualiza todo o equipamento que se encontra atualmente sob a tua responsabilidade e da tua turma.',
+      'Usa as caixas de seleção à esquerda para selecionar vários itens e fazer uma devolução em lote num só clique.',
+      'Se precisares do material por mais tempo, usa a opção "Prolongar prazo" ou transfere o equipamento para outro colega.',
+      'Mantém o teu registo limpo devolvendo prontamente os itens que já não estão em uso.'
+    ]
+  },
+  'prof:hist': {
+    label: 'Professor · Histórico',
+    tips: [
+      'Consulta o registo completo de todas as requisições, devoluções e aberturas de sala efetuadas.',
+      'Clica em "Requisitar novamente" numa linha antiga para repetir o mesmo pedido instantaneamente.',
+      'Podes exportar o histórico em formato PDF para anexar a relatórios de atividades, sumários ou planificações.',
+      'Usa os filtros por data para auditar requisições de períodos letivos anteriores.'
+    ]
+  },
+  'prof:fb': {
+    label: 'Professor · Feedback',
+    tips: [
+      'Utiliza este espaço para sugerir novos equipamentos, avisar sobre consumíveis em falta ou dar feedback pedagógico.',
+      'Para problemas técnicos urgentes com a aplicação, utiliza o botão "Reportar problema" no painel de ajuda.',
+      'As tuas sugestões ajudam a melhorar continuamente os recursos tecnológicos do Centro Tecnológico Especializado.'
+    ]
+  },
+  admin: {
+    label: 'Administração',
+    tips: [
+      'O painel de administração dá-te controlo total sobre o Centro Tecnológico Especializado (CTE).',
+      'O cartão do Hexi alerta para pedidos pendentes, avarias por tratar, stock baixo e empréstimos em atraso.',
+      'Clica em qualquer indicador do Hexi para aceder imediatamente à respetiva área de gestão.',
+      'Usa a barra de pesquisa global para encontrar qualquer utilizador, valência ou equipamento num instante.'
+    ]
+  },
+  'admin:home': {
+    label: 'Admin · Início',
+    tips: [
+      'O resumo operacional do Hexi destaca as prioridades do dia: salas expiradas, atrasos, pedidos e avarias.',
+      'Clica em qualquer chip de contagem para saltar diretamente para a respetiva tabela de resolução.',
+      'Monitoriza o ritmo de requisições e a atividade em tempo real em todas as valências do CTE.'
+    ]
+  },
+  'admin:charts': {
+    label: 'Admin · Gráficos',
+    tips: [
+      'Analisa as estatísticas de utilização por valência e descobre quais os equipamentos com mais rotação no CTE.',
+      'Estes gráficos ajudam a fundamentar aquisições futuras e a otimizar a distribuição de recursos pedagógicos.',
+      'Acompanha tendências de empréstimo ao longo dos períodos letivos para antecipar picos de utilização.'
+    ]
+  },
+  'admin:cabs': {
+    label: 'Admin · Inventário',
+    tips: [
+      'Gerencia o catálogo de salas, armários e valências, organizando o inventário de forma estruturada.',
+      'Gera e imprime etiquetas QR em formato PDF para etiquetar caixas, bancadas e prateleiras com precisão.',
+      'Adiciona novos itens individualmente ou importa lotes inteiros a partir de folhas de cálculo.',
+      'As alterações no catálogo ficam imediatamente refletidas nos códigos QR existentes.'
+    ]
+  },
+  'admin:stock': {
+    label: 'Admin · Stock',
+    tips: [
+      'Monitoriza o stock global, controla o material emprestado e identifica rapidamente empréstimos em atraso.',
+      'Configura níveis mínimos para receber avisos antes que consumíveis essenciais se esgotem.',
+      'Consulta o estado detalhado de cada unidade em circulação ou armazenada.'
+    ]
+  },
+  'admin:pcs': {
+    label: 'Admin · Computadores',
+    tips: [
+      'Monitoriza o estado de todos os computadores do CTE em tempo real e encerra sessões suspensas se necessário.',
+      'Seleciona vários postos em simultâneo para ações em lote ou emissão rápida de etiquetas QR.',
+      'Verifica quais os postos com maior taxa de ocupação ao longo da semana.'
+    ]
+  },
+  'admin:rsv': {
+    label: 'Admin · Reservas',
+    tips: [
+      'Gere todas as reservas ativas, terminadas ou canceladas efetuadas pelos professores do centro.',
+      'Resolve conflitos de horário com facilidade a partir da vista centralizada de reservas.',
+      'Filtra por docente ou valência para planear a gestão do espaço com antecedência.'
+    ]
+  },
+  'admin:req': {
+    label: 'Admin · Pedidos',
+    tips: [
+      'Aprova ou rejeita pedidos de empréstimo prolongado submetidos pelos docentes, adicionando notas explicativas.',
+      'O badge de notificações no menu indica sempre quantos pedidos aguardam validação.',
+      'Garante que os prazos excecionais estão devidamente fundamentados antes de aprovar.'
+    ]
+  },
+  'admin:dmg': {
+    label: 'Admin · Avarias',
+    tips: [
+      'Regista e acompanha o estado de reparação de equipamentos avariados (Por reparar, Em reparação, Reparado).',
+      'Os itens em manutenção são automaticamente retirados do stock disponível para requisição no quiosque.',
+      'Identifica equipamentos reincidentes para avaliar a necessidade de substituição.'
+    ]
+  },
+  'admin:fb': {
+    label: 'Admin · Feedback e bugs',
+    tips: [
+      'Lê e gere todos os relatórios de bugs, sugestões e pedidos de material enviados pelos utilizadores.',
+      'Marca os itens como resolvidos para manter a lista limpa e transparente.',
+      'Usa os relatórios técnicos automáticos anexados para diagnosticar problemas com rapidez.'
+    ]
+  },
+  'admin:hist': {
+    label: 'Admin · Histórico',
+    tips: [
+      'Consulta o arquivo completo de movimentos e eventos do CTE com filtros avançados por data e utilizador.',
+      'Exporta relatórios detalhados em CSV ou PDF para auditorias ou arquivo escolar.',
+      'Pesquisa por termo específico para rastrear o histórico de um equipamento em particular.'
+    ]
+  },
+  'admin:users': {
+    label: 'Admin · Utilizadores',
+    tips: [
+      'Cria novos utilizadores, atribui papéis (aluno, professor, coordenador júnior, coordenação do CTE) e gere PINs.',
+      'Podes enviar credenciais e instruções de acesso de forma automatizada.',
+      'Desativa contas antigas para manter a segurança e a conformidade do sistema.'
+    ]
+  },
+  'admin:comunicados': {
+    label: 'Admin · Comunicados',
+    tips: [
+      'Envia avisos e comunicados institucionais para grupos específicos ou utilizadores selecionados.',
+      'Garante que toda a comunidade escolar está a par de manutenções ou eventos no CTE.',
+      'Agenda envios para garantir que a mensagem chega no momento oportuno.'
+    ]
+  },
+  'admin:settings': {
+    label: 'Admin · Definições',
+    tips: [
+      'Define os horários de funcionamento das salas, dias sem aulas, automações e cópias de segurança no Drive.',
+      'Qualquer alteração aos horários letivos atualiza automaticamente as regras de fecho automático das salas.',
+      'Garante cópias de segurança regulares para proteger todos os registos do inventário.'
+    ]
+  }
+};
+
+function hexiDetectCtx_(){
+  var vis = function(id){ var el = document.getElementById(id); return !!(el && !el.classList.contains('hidden')); };
+  if (vis('admin-root') && vis('scr-admin-dash')){
+    var aPanel = document.querySelector('#admin-root .tab-panel.active');
+    return aPanel ? ('admin:' + aPanel.id.replace('tab-', '')) : 'admin';
+  }
+  if (vis('prof-root') && vis('scr-prof-dash')){
+    var pPanel = document.querySelector('#prof-root .tab-panel.active');
+    return pPanel ? ('prof:' + pPanel.id.replace('ptab-', '')) : 'prof';
+  }
+  if (vis('scr-done')) return 'done';
+  if (vis('scr-kiosk')) return 'kiosk';
+  if (vis('scr-pc')) return 'pc';
+  if (vis('scr-sala')) return 'sala';
+  if (vis('scr-pin')) return 'pin';
+  if (vis('scr-picker')) return 'picker';
+  return 'landing';
+}
+function hexiRenderHelpStats_(){
+  var wrap = document.getElementById('hexi-help-stats');
+  if (!wrap) return;
+  var ctx = hexiDetectCtx_();
+  var baseCtx = String(ctx || '').split(':')[0];
+  var chips = [];
+  if ((baseCtx === 'kiosk' || baseCtx === 'done') && kioskData && kioskData.user){
+    var h = Array.isArray(kioskData.holdings) ? kioskData.holdings : [];
+    var l = h.filter(function(x){ return x.atraso; }).length;
+    var dv = Array.isArray(kioskData.devolvidosHoje) ? kioskData.devolvidosHoje.length : 0;
+    chips.push({ label: '📦 ' + h.length + ' em uso' });
+    if (l) chips.push({ label: '⏰ ' + l + ' em atraso', cls: 'is-warn' });
+    if (dv) chips.push({ label: '↩️ ' + dv + ' devolvidos hoje', cls: 'is-ok' });
+  } else if (baseCtx === 'prof' && profState && profState.data){
+    var ph = profState.data.holdings || [];
+    var pl = ph.filter(function(x){ return x.atraso; }).length;
+    var pr = (profState.data.reservas || []).filter(function(r){ return r.estado === 'ativa' && new Date(r.fim).getTime() > Date.now(); }).length;
+    chips.push({ label: '📦 ' + ph.length + ' comigo' });
+    if (pl) chips.push({ label: '⏰ ' + pl + ' em atraso', cls: 'is-warn' });
+    if (pr) chips.push({ label: '🗓️ ' + pr + ' reservas' });
+  } else if (baseCtx === 'admin' && dashCache){
+    var aLow = (dashCache.stock || []).filter(isLowStock_).length;
+    var aReq = (dashCache.requests || []).filter(function(r){ return r.estado === 'pendente'; }).length;
+    var aDmg = (dashCache.damaged || []).filter(isDmgOpen_).length;
+    if (aReq) chips.push({ label: '⏳ ' + aReq + (aReq === 1 ? ' pedido' : ' pedidos'), cls: 'is-amber' });
+    if (aDmg) chips.push({ label: '🛠️ ' + aDmg + (aDmg === 1 ? ' avaria' : ' avarias'), cls: 'is-amber' });
+    if (aLow) chips.push({ label: '📉 ' + aLow + ' stock baixo', cls: 'is-amber' });
+  }
+  if (!chips.length){
+    wrap.classList.add('hidden');
+    wrap.innerHTML = '';
+    return;
+  }
+  hexiRenderChips_(wrap, chips);
+  wrap.classList.remove('hidden');
+}
+var HEXI_SUGGESTIONS = {
+  landing: ['Como entrar com QR?', 'Esqueci-me do PIN'],
+  picker: ['Como funciona o PIN?', 'Não encontro a valência'],
+  pin: ['Onde arranjo o meu PIN?', 'O PIN dá nos PCs também?'],
+  kiosk: ['Como devolver material?', 'Posso assinalar um dano?'],
+  done: ['Como faço outro movimento?', 'Quando fecha a sessão?'],
+  pc: ['Como termino sessão no PC?', 'Posso usar noutro posto?'],
+  sala: ['Como funciona a abertura da sala?', 'Quando fecha automaticamente?'],
+  prof: ['Como criar um Kit / turma?', 'Como prolongar ou transferir?'],
+  admin: ['Como imprimir etiquetas QR?', 'Onde vejo atrasos e avarias?']
+};
+var hexiChatState = { messages: [], busy: false };
+
+function hexiRenderSuggestions_(){
+  var wrap = document.getElementById('hexi-ask-suggestions');
+  if (!wrap) return;
+  if (hexiChatState.messages.length || hexiChatState.busy){
+    wrap.classList.add('hidden');
+    wrap.innerHTML = '';
+    return;
+  }
+  var ctx = hexiDetectCtx_();
+  var baseCtx = String(ctx || '').split(':')[0];
+  var list = HEXI_SUGGESTIONS[ctx] || HEXI_SUGGESTIONS[baseCtx] || HEXI_SUGGESTIONS.landing;
+  wrap.innerHTML = '';
+  list.forEach(function(qText){
+    var b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'hexi-ask-chip';
+    b.textContent = qText;
+    b.addEventListener('click', function(ev){
+      ev.stopPropagation();
+      hexiAskAi_(qText);
+    });
+    wrap.appendChild(b);
+  });
+  wrap.classList.toggle('hidden', !list.length);
+}
+function hexiAppendTextParagraphs_(parent, text){
+  String(text || '').split(/\r?\n+/).forEach(function(line){
+    var t = line.trim();
+    if (!t) return;
+    var p = document.createElement('p');
+    p.textContent = t;
+    parent.appendChild(p);
+  });
+}
+function hexiRenderChat_(){
+  var log = document.getElementById('hexi-chat-log');
+  var clearBtn = document.getElementById('hexi-chat-clear');
+  var sendBtn = document.getElementById('hexi-ask-send');
+  var input = document.getElementById('hexi-ask-input');
+  if (!log) return;
+
+  var hasItems = hexiChatState.messages.length > 0 || hexiChatState.busy;
+  log.classList.toggle('hidden', !hasItems);
+  if (clearBtn) clearBtn.classList.toggle('hidden', !hexiChatState.messages.length || hexiChatState.busy);
+  if (sendBtn){
+    sendBtn.disabled = !!hexiChatState.busy;
+    sendBtn.textContent = hexiChatState.busy ? 'A pensar…' : 'Perguntar';
+  }
+  if (input) input.disabled = !!hexiChatState.busy;
+
+  log.innerHTML = '';
+  hexiChatState.messages.forEach(function(m){
+    var row = document.createElement('div');
+    row.className = 'hexi-msg ' + (m.role === 'user' ? 'is-user' : 'is-hexi') + (m.isErr ? ' is-err' : '');
+    if (m.role !== 'user'){
+      var av = document.createElement('span');
+      av.className = 'hexi-avatar hexi-msg-av';
+      av.setAttribute('data-mood', m.isErr ? 'alert' : 'happy');
+      av.setAttribute('aria-hidden', 'true');
+      av.innerHTML = HEXI_SVG_INNER;
+      row.appendChild(av);
+    }
+    var bubble = document.createElement('div');
+    bubble.className = 'hexi-msg-bubble';
+    hexiAppendTextParagraphs_(bubble, m.text);
+    row.appendChild(bubble);
+    log.appendChild(row);
+  });
+
+  if (hexiChatState.busy){
+    var loadRow = document.createElement('div');
+    loadRow.className = 'hexi-msg is-hexi is-loading';
+    var loadAv = document.createElement('span');
+    loadAv.className = 'hexi-avatar hexi-msg-av';
+    loadAv.setAttribute('data-mood', 'attentive');
+    loadAv.setAttribute('aria-hidden', 'true');
+    loadAv.innerHTML = HEXI_SVG_INNER;
+    var loadBubble = document.createElement('div');
+    loadBubble.className = 'hexi-msg-bubble';
+    loadBubble.innerHTML = '<span class="hexi-typing" aria-label="Hexi a escrever"><i></i><i></i><i></i></span>';
+    loadRow.appendChild(loadAv);
+    loadRow.appendChild(loadBubble);
+    log.appendChild(loadRow);
+  }
+
+  hexiRenderSuggestions_();
+  log.scrollTop = log.scrollHeight;
+}
+function hexiGatherAiContext_(){
+  var ctx = hexiDetectCtx_();
+  var baseCtx = String(ctx || '').split(':')[0];
+  var pack = HEXI_TIPS[ctx] || HEXI_TIPS[baseCtx] || HEXI_TIPS.landing;
+  var roleHint = 'visitante';
+  var summary = {};
+  if (baseCtx === 'admin'){
+    roleHint = 'administrador';
+    if (dashCache){
+      summary.itensStockBaixo = (dashCache.stock || []).filter(isLowStock_).length;
+      summary.pedidosPendentes = (dashCache.requests || []).filter(function(r){ return r.estado === 'pendente'; }).length;
+      summary.avariasPorTratar = (dashCache.damaged || []).filter(isDmgOpen_).length;
+    }
+  } else if (baseCtx === 'prof'){
+    roleHint = 'professor';
+    if (profState && profState.data){
+      var ph = profState.data.holdings || [];
+      summary.emUso = ph.length;
+      summary.emAtraso = ph.filter(function(x){ return x.atraso; }).length;
+      summary.reservasAtivas = (profState.data.reservas || []).filter(function(r){ return r.estado === 'ativa' && new Date(r.fim).getTime() > Date.now(); }).length;
+    }
+  } else if ((baseCtx === 'kiosk' || baseCtx === 'done') && kioskData && kioskData.user){
+    roleHint = 'utilizador_quiosque';
+    var kh = Array.isArray(kioskData.holdings) ? kioskData.holdings : [];
+    summary.emUso = kh.length;
+    summary.emAtraso = kh.filter(function(x){ return x.atraso; }).length;
+    summary.devolvidosHoje = Array.isArray(kioskData.devolvidosHoje) ? kioskData.devolvidosHoje.length : 0;
+  }
+  return {
+    screen: ctx,
+    screenLabel: pack.label,
+    roleHint: roleHint,
+    summary: summary
+  };
+}
+function hexiAskAi_(rawQuestion){
+  if (hexiChatState.busy) return;
+  var q = String(rawQuestion || '').trim();
+  if (!q) return;
+  if (q.length > 500) q = q.slice(0, 500);
+
+  var av = document.getElementById('hexi-help-avatar');
+  var input = document.getElementById('hexi-ask-input');
+  var prevHistory = hexiChatState.messages
+    .filter(function(m){ return !m.isErr; })
+    .slice(-4)
+    .map(function(m){ return { role: m.role, text: m.text }; });
+
+  hexiChatState.messages.push({ role: 'user', text: q });
+  if (input) input.value = '';
+
+  if (typeof isOffline_ === 'function' && isOffline_()){
+    hexiChatState.messages.push({
+      role: 'hexi',
+      text: 'Estás sem ligação à internet. As dicas acima funcionam offline, mas preciso de rede para responder às tuas dúvidas.',
+      isErr: true
+    });
+    hexiSetMood_(av, 'alert', false);
+    hexiRenderChat_();
+    return;
+  }
+
+  hexiChatState.busy = true;
+  hexiSetMood_(av, 'attentive', false);
+  hexiRenderChat_();
+
+  fetch('./api/hexi/ask', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      question: q,
+      context: hexiGatherAiContext_(),
+      history: prevHistory
+    })
+  }).then(function(resp){
+    return resp.json().catch(function(){ return {}; }).then(function(data){
+      return { ok: resp.ok && data && data.ok, data: data };
+    });
+  }).then(function(res){
+    hexiChatState.busy = false;
+    if (res.ok && res.data && res.data.answer){
+      hexiChatState.messages.push({ role: 'hexi', text: res.data.answer });
+      hexiSetMood_(av, 'happy', true);
+    } else {
+      var errTxt = (res.data && res.data.message) ? res.data.message : 'Não foi possível obter resposta do Hexi agora.';
+      hexiChatState.messages.push({ role: 'hexi', text: errTxt, isErr: true });
+      hexiSetMood_(av, 'alert', false);
+    }
+    hexiRenderChat_();
+  }).catch(function(){
+    hexiChatState.busy = false;
+    hexiChatState.messages.push({
+      role: 'hexi',
+      text: 'Erro de ligação ao tentar falar com o Hexi. Confirma a rede e tenta novamente.',
+      isErr: true
+    });
+    hexiSetMood_(av, 'alert', false);
+    hexiRenderChat_();
+  });
+}
+
+function hexiShowTip_(advance){
+  var ctx = hexiDetectCtx_();
+  var baseCtx = String(ctx || '').split(':')[0];
+  var pack = HEXI_TIPS[ctx] || HEXI_TIPS[baseCtx] || HEXI_TIPS.landing;
+  var idx = hexiTipIdx_[ctx] || 0;
+  if (advance) idx = (idx + 1) % pack.tips.length;
+  hexiTipIdx_[ctx] = idx;
+  var ctxEl = document.getElementById('hexi-help-ctx');
+  var tipEl = document.getElementById('hexi-help-tip');
+  var av = document.getElementById('hexi-help-avatar');
+  if (ctxEl) ctxEl.textContent = pack.label;
+  if (tipEl) tipEl.textContent = pack.tips[idx];
+  hexiRenderHelpStats_();
+  hexiRenderSuggestions_();
+  if (advance) hexiPokeEl_(av);
+}
+function hexiOpenHelp_(){
+  var panel = document.getElementById('hexi-help-panel');
+  var fab = document.getElementById('hexi-fab');
+  if (!panel || !fab) return;
+  hexiShowTip_(false);
+  hexiRenderChat_();
+  iosMorphOpen_(panel, fab);
+  fab.setAttribute('aria-expanded', 'true');
+  var fabAv = fab.querySelector('.hexi-avatar');
+  hexiSetMood_(fabAv, 'happy', false);
+}
+function hexiCloseHelp_(){
+  var panel = document.getElementById('hexi-help-panel');
+  var fab = document.getElementById('hexi-fab');
+  if (!panel || !fab || panel.classList.contains('hidden') || panel.classList.contains('is-closing')) return;
+  fab.setAttribute('aria-expanded', 'false');
+  var fabAv = fab.querySelector('.hexi-avatar');
+  hexiSetMood_(fabAv, 'idle', false);
+  iosMorphClose_(panel, null, 170);
+}
+
+function hexiGetIntroSeen_(){
+  try{
+    var raw = localStorage.getItem(HEXI_INTRO_KEY);
+    var parsed = raw ? JSON.parse(raw) : {};
+    return (parsed && typeof parsed === 'object') ? parsed : {};
+  }catch(e){ return {}; }
+}
+function hexiMarkIntroSeen_(scope){
+  if (!scope) return;
+  try{
+    var map = hexiGetIntroSeen_();
+    map[scope] = true;
+    localStorage.setItem(HEXI_INTRO_KEY, JSON.stringify(map));
+  }catch(e){}
+}
+function hexiIntroCopy_(scope, nome){
+  var baseScope = String(scope || '').split(':')[0];
+  var n = hexiFirstName_(nome);
+  var saud = n ? ('Olá, ' + n + '! Sou o Hexi.') : 'Olá! Sou o Hexi.';
+  if (baseScope === 'kiosk'){
+    return {
+      kicker: 'Quiosque do CTE',
+      title: saud,
+      lead: 'Sou o teu guia no Inventário CTE — ajudo-te a requisitar, devolver e confirmar material em segundos.',
+      what: 'Mostro-te logo no topo se tens material por devolver ou em atraso, resumos do dia e confirmações animadas.',
+      where: 'Encontras-me aqui no quiosque, nos ecrãs dos computadores, nas salas e no botão flutuante Ajuda.'
+    };
+  }
+  if (baseScope === 'prof'){
+    return {
+      kicker: 'Área do professor',
+      title: saud,
+      lead: 'Sou o companheiro visual da Área do Professor — ajudo-te a acompanhar material, reservas e salas sem perder tempo.',
+      what: 'Apresento-te no início as devoluções para hoje, atrasos, reservas ativas e alertas de sala com atalhos diretos.',
+      where: 'Estou no teu resumo diário, nas listas, nos ecrãs das salas, no quiosque e no botão Ajuda em baixo à direita.'
+    };
+  }
+  if (baseScope === 'admin'){
+    return {
+      kicker: 'Painel de administração',
+      title: 'Olá! Sou o Hexi.',
+      lead: 'Sou a mascote do Inventário CTE e acompanho o estado geral do laboratório em todos os ecrãs.',
+      what: 'Destaco no topo do painel atrasos, salas expiradas, pedidos, avarias e stock baixo com salto direto.',
+      where: 'Estou presente no início do painel, na página inicial, no quiosque, nas salas e no botão Ajuda.'
+    };
+  }
+  return {
+    kicker: 'Conhece o Hexi',
+    title: 'Olá! Sou o Hexi.',
+    lead: 'Sou a mascote do Inventário CTE — um guia leve pensado para orientar alunos e professores em todo o laboratório.',
+    what: 'Dou boas-vindas contextuais, resumo material em uso, prazos ou estado das salas e mostro dicas para o ecrã atual.',
+    where: 'Podes encontrar-me na página inicial, no quiosque das valências, nos computadores, nas salas, no painel de professor e no botão Ajuda.'
+  };
+}
+function hexiOpenIntro_(scope, nome, anchorEl){
+  var modal = document.getElementById('hexi-intro-modal');
+  if (!modal) return;
+  hexiCloseHelp_();
+  var copy = hexiIntroCopy_(scope || hexiDetectCtx_(), nome);
+  var kEl = document.getElementById('hexi-intro-kicker');
+  var tEl = document.getElementById('hexi-intro-title');
+  var lEl = document.getElementById('hexi-intro-lead');
+  var wEl = document.getElementById('hexi-intro-what');
+  var whEl = document.getElementById('hexi-intro-where');
+  var avEl = document.getElementById('hexi-intro-avatar');
+  if (kEl) kEl.textContent = copy.kicker;
+  if (tEl) tEl.textContent = copy.title;
+  if (lEl) lEl.textContent = copy.lead;
+  if (wEl) wEl.textContent = copy.what;
+  if (whEl) whEl.textContent = copy.where;
+  hexiSetMood_(avEl, 'welcome', true);
+
+  modalFocoGuardar_('hexi-intro-modal');
+  iosMorphOpen_(modal, anchorEl);
+  document.body.classList.add('em-modal-open');
+  var goBtn = document.getElementById('hexi-intro-go');
+  if (goBtn && goBtn.focus){
+    setTimeout(function(){ try{ goBtn.focus(); }catch(e){} }, 60);
+  }
+}
+function hexiCloseIntro_(openHelpAfter){
+  var modal = document.getElementById('hexi-intro-modal');
+  if (!modal || modal.classList.contains('hidden') || modal.classList.contains('is-closing')) return;
+  document.body.classList.remove('em-modal-open');
+  iosMorphClose_(modal, function(){
+    modalFocoRestaurar_('hexi-intro-modal');
+    if (kioskState && kioskState.token) resetAutoLogout();
+    if (openHelpAfter) hexiOpenHelp_();
+  }, 240);
+}
+function hexiMaybeIntro_(scope, nome){
+  if (!scope) return;
+  var seen = hexiGetIntroSeen_();
+  if (seen[scope]) return;
+  var vis = function(id){ var el = document.getElementById(id); return !!(el && !el.classList.contains('hidden')); };
+  if (scope === 'kiosk' && !vis('scr-kiosk')) return;
+  if (scope === 'prof' && !(vis('prof-root') && vis('scr-prof-dash'))) return;
+  if (scope === 'admin'){
+    var homeTab = document.getElementById('tab-home');
+    if (!(vis('admin-root') && vis('scr-admin-dash') && homeTab && homeTab.classList.contains('active'))) return;
+  }
+  if (document.querySelector('.em-modal:not(.hidden)')) return;
+  hexiMarkIntroSeen_(scope);
+  setTimeout(function(){
+    if (document.querySelector('.em-modal:not(.hidden)')) return;
+    hexiOpenIntro_(scope, nome);
+  }, 220);
+}
+
+(function initMotionProfile_(){
+  var root = document.documentElement;
+  if (!root) return;
+  var lowBattery = false;
+
+  function apply(){
+    try{
+      var rm = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      var c = navigator.connection || navigator.mozConnection || navigator.webkitConnection;
+      var sd = !!(c && c.saveData);
+      var et = c && c.effectiveType;
+      var slowNet = (et === 'slow-2g' || et === '2g');
+      var mem = navigator.deviceMemory;
+      var cpu = navigator.hardwareConcurrency;
+      var lowHw = (typeof mem === 'number' && mem <= 2) || (typeof cpu === 'number' && cpu <= 2);
+      var mode = rm ? 'reduced' : ((sd || slowNet || lowHw || lowBattery) ? 'lite' : 'full');
+      if (root.getAttribute('data-motion') !== mode) root.setAttribute('data-motion', mode);
+
+      var coarse = window.matchMedia && window.matchMedia('(pointer: coarse)').matches;
+      var fine = window.matchMedia && window.matchMedia('(hover: hover) and (pointer: fine)').matches;
+      var input = (coarse && !fine) ? 'touch' : 'pointer';
+      if (root.getAttribute('data-input') !== input) root.setAttribute('data-input', input);
+    }catch(e){}
+  }
+
+  apply();
+
+  var bindMq = function(q){
+    try{
+      var mq = window.matchMedia && window.matchMedia(q);
+      if (!mq) return;
+      if (mq.addEventListener) mq.addEventListener('change', apply);
+      else if (mq.addListener) mq.addListener(apply);
+    }catch(e){}
+  };
+  bindMq('(prefers-reduced-motion: reduce)');
+  bindMq('(pointer: coarse)');
+  bindMq('(hover: hover) and (pointer: fine)');
+
+  try{
+    var conn = navigator.connection || navigator.mozConnection || navigator.webkitConnection;
+    if (conn && conn.addEventListener) conn.addEventListener('change', apply);
+  }catch(e){}
+
+  try{
+    if (navigator.getBattery){
+      navigator.getBattery().then(function(bat){
+        if (!bat) return;
+        var syncBat = function(){
+          lowBattery = !bat.charging && typeof bat.level === 'number' && bat.level <= 0.15;
+          apply();
+        };
+        syncBat();
+        if (bat.addEventListener){
+          bat.addEventListener('chargingchange', syncBat);
+          bat.addEventListener('levelchange', syncBat);
+        }
+      }).catch(function(){});
+    }
+  }catch(e){}
+})();
+
+(function initHexi_(){
+  renderLandingHexi_();
+
+  document.addEventListener('click', function(e){
+    var poke = e.target.closest ? e.target.closest('[data-hexi-poke]') : null;
+    if (poke) hexiPokeEl_(poke);
+
+    var panel = document.getElementById('hexi-help-panel');
+    var fab = document.getElementById('hexi-fab');
+    if (panel && !panel.classList.contains('hidden')){
+      if (!panel.contains(e.target) && (!fab || !fab.contains(e.target))){
+        hexiCloseHelp_();
+      }
+    }
+  });
+
+  var fab = document.getElementById('hexi-fab');
+  if (fab){
+    fab.addEventListener('click', function(){
+      var panel = document.getElementById('hexi-help-panel');
+      if (!panel) return;
+      if (panel.classList.contains('hidden')) hexiOpenHelp_();
+      else hexiCloseHelp_();
+    });
+  }
+  var closeBtn = document.getElementById('hexi-help-close');
+  if (closeBtn) closeBtn.addEventListener('click', hexiCloseHelp_);
+  var nextBtn = document.getElementById('hexi-next-tip');
+  if (nextBtn) nextBtn.addEventListener('click', function(){ hexiShowTip_(true); });
+  var askForm = document.getElementById('hexi-ask-form');
+  if (askForm){
+    askForm.addEventListener('submit', function(ev){
+      ev.preventDefault();
+      var inp = document.getElementById('hexi-ask-input');
+      hexiAskAi_(inp ? inp.value : '');
+    });
+  }
+  var clearChatBtn = document.getElementById('hexi-chat-clear');
+  if (clearChatBtn){
+    clearChatBtn.addEventListener('click', function(ev){
+      ev.stopPropagation();
+      if (hexiChatState.busy) return;
+      hexiChatState.messages = [];
+      hexiSetMood_(document.getElementById('hexi-help-avatar'), 'attentive', false);
+      hexiRenderChat_();
+      var inp = document.getElementById('hexi-ask-input');
+      if (inp && inp.focus) inp.focus();
+    });
+  }
+
+  var lpIntroBtn = document.getElementById('lp-hexi-intro-btn');
+  if (lpIntroBtn){
+    lpIntroBtn.addEventListener('click', function(){ hexiOpenIntro_('landing', '', lpIntroBtn); });
+  }
+  var helpIntroBtn = document.getElementById('hexi-help-intro-btn');
+  if (helpIntroBtn){
+    helpIntroBtn.addEventListener('click', function(){
+      var ctx = hexiDetectCtx_();
+      var baseCtx = String(ctx || '').split(':')[0];
+      var nome = '';
+      if (baseCtx === 'kiosk' && kioskData && kioskData.user) nome = kioskData.user.nome || '';
+      else if (baseCtx === 'prof' && profState && profState.data && profState.data.user) nome = profState.data.user.nome || '';
+      hexiOpenIntro_(baseCtx, nome, fab);
+    });
+  }
+
+  var introModal = document.getElementById('hexi-intro-modal');
+  var introClose = document.getElementById('hexi-intro-close');
+  var introGo = document.getElementById('hexi-intro-go');
+  var introHelp = document.getElementById('hexi-intro-try-help');
+  if (introClose) introClose.addEventListener('click', function(){ hexiCloseIntro_(false); });
+  if (introGo) introGo.addEventListener('click', function(){ hexiCloseIntro_(false); });
+  if (introHelp) introHelp.addEventListener('click', function(){ hexiCloseIntro_(true); });
+  if (introModal){
+    introModal.addEventListener('click', function(ev){
+      if (ev.target === introModal) hexiCloseIntro_(false);
+    });
+  }
+
+  document.addEventListener('keydown', function(e){
+    if (e.key === 'Escape'){
+      if (introModal && !introModal.classList.contains('hidden')){
+        hexiCloseIntro_(false);
+        return;
+      }
+      var panel = document.getElementById('hexi-help-panel');
+      if (panel && !panel.classList.contains('hidden')){
+        hexiCloseHelp_();
+        if (fab && fab.focus) fab.focus();
+      }
+    }
+  });
 })();
 
 })();

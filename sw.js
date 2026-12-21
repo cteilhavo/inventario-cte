@@ -10,12 +10,14 @@
  *   - tipo: 'bugs' -> anuncia apenas "Resolução de bugs e problemas técnicos."
  *   - tipo: 'novidades' -> anuncia apenas as novas funções listadas em novidades[].
  */
-const CACHE_VERSAO = 'cte-inventario-v63';
+const CACHE_VERSAO = 'cte-inventario-v84';
 const CACHE = CACHE_VERSAO;
 const RELEASE_INFO = {
-  versao: 'v63',
+  versao: 'v84',
   tipo: 'bugs',
-  novidades: []
+  novidades: [
+    'Reforço de proteção no servidor, na pré-visualização de emails e nas ligações externas.'
+  ]
 };
 
 const PRECACHE = [
@@ -146,8 +148,8 @@ self.addEventListener('fetch', function (evento) {
   var url = new URL(pedido.url);
   if (url.origin !== self.location.origin) return;
 
-  // Nunca servir o próprio sw.js a partir da cache: garante que atualizações chegam sempre depressa.
-  if (/\/sw\.js$/i.test(url.pathname)) return;
+  // Nunca servir o próprio sw.js nem chamadas /api/* a partir da cache.
+  if (/\/sw\.js$/i.test(url.pathname) || /^\/api\//i.test(url.pathname)) return;
 
   if (pedido.mode === 'navigate') {
     // Rotas ?cab=, ?pc=, ?sala=, ?mob=, ?prof=1, ?scan=1 partilham o mesmo index.html em cache.
