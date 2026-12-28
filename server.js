@@ -317,6 +317,18 @@ app.post('/api/hexi/ask', async (req, res) => {
   return res.json({ ok: true, answer });
 });
 
+app.get('/api/relatorio-pdf', (req, res) => {
+  const fs = require('fs');
+  const pdfPath = path.join(ROOT_DIR, 'Relatorio_Inventario_CTE_v87.pdf');
+  if (!fs.existsSync(pdfPath)) {
+    return res.status(404).json({ ok: false, error: 'report_not_found' });
+  }
+  res.setHeader('Content-Type', 'application/pdf');
+  res.setHeader('Content-Disposition', 'attachment; filename="Relatorio_Inventario_CTE_v87.pdf"');
+  res.setHeader('Cache-Control', 'no-store');
+  res.sendFile(pdfPath);
+});
+
 app.get('/vendor/jsqr.js', (req, res) => {
   res.setHeader('Content-Type', 'application/javascript; charset=utf-8');
   res.setHeader('Cache-Control', 'public, max-age=604800');
@@ -348,7 +360,7 @@ app.get('/', (req, res) => {
 });
 
 app.use((req, res) => {
-  if (req.method === 'GET' && req.accepts('html')) {
+  if (req.method === 'GET' && !path.extname(req.path) && req.accepts('html')) {
     return res.sendFile(path.join(ROOT_DIR, 'index.html'));
   }
   res.status(404).json({ error: 'Not found' });
